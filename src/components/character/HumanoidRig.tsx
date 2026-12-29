@@ -4,11 +4,11 @@ import { useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { SkeletonUtils } from 'three-stdlib';
 import { MODEL_PATHS } from '../../systems/ModelAssets';
-import type { PlayerAnimState } from '../../utils/playerState';
+import { playerRuntime, type PlayerAnimState } from '../../utils/playerState';
 
-// Retargets Mixamo Soldier.glb clips (`mixamorig:Hips`...) safely onto Elias's RPM skeleton.
-// Excludes Shoulder/Arm/ForeArm/Hand tracks whose rest-pose axes differ between Soldier & RPM
-// (arms are driven smoothly by exact parent-space aiming below so ZERO T-pose/Y-pose can ever occur!).
+// Retargets Mixamo Soldier.glb clips safely onto Elias's RPM skeleton for torso/head breathing only.
+// Excludes Shoulder/Arm/ForeArm AND UpLeg/Leg/Foot tracks whose rest-pose axes differ drastically
+// between Soldier.glb and RPM (all limbs are solved below in exact character-local coordinates!).
 function retargetMixamoClips(sourceClips: THREE.AnimationClip[]): THREE.AnimationClip[] {
   const skip = new Set([
     'Hips.position',
@@ -18,6 +18,14 @@ function retargetMixamoClips(sourceClips: THREE.AnimationClip[]): THREE.Animatio
     'RightArm.quaternion',
     'LeftForeArm.quaternion',
     'RightForeArm.quaternion',
+    'LeftUpLeg.quaternion',
+    'RightUpLeg.quaternion',
+    'LeftLeg.quaternion',
+    'RightLeg.quaternion',
+    'LeftFoot.quaternion',
+    'RightFoot.quaternion',
+    'LeftToeBase.quaternion',
+    'RightToeBase.quaternion',
   ]);
   return sourceClips
     .filter((c) => c.name === 'Idle' || c.name === 'Walk' || c.name === 'Run')
@@ -42,6 +50,16 @@ const _tmpRootQ = new THREE.Quaternion();
 const _tmpLocalDir = new THREE.Vector3();
 const _tmpUp = new THREE.Vector3(0, 1, 0);
 const _tmpTargetQ = new THREE.Quaternion();
+const _lArmDir = new THREE.Vector3();
+const _rArmDir = new THREE.Vector3();
+const _lForeDir = new THREE.Vector3();
+const _rForeDir = new THREE.Vector3();
+const _lThighDir = new THREE.Vector3();
+const _rThighDir = new THREE.Vector3();
+const _lShinDir = new THREE.Vector3();
+const _rShinDir = new THREE.Vector3();
+const _lFootDir = new THREE.Vector3();
+const _rFootDir = new THREE.Vector3();
 
 function aimBoneLocal(
   bone: THREE.Bone | undefined,
@@ -50,7 +68,8 @@ function aimBoneLocal(
   slerpAlpha: number
 ) {
   if (!bone || !bone.parent || !characterRoot) return;
-  // Convert desired direction from character-local space -> world space -> bone.parent local space
+  // Ensure parent world matrix reflects this frame's thigh/upper-arm solve before solving knee/ankle/elbow
+  bone.parent.updateWorldMatrix(true, false);
   characterRoot.getWorldQuaternion(_tmpRootQ);
   bone.parent.getWorldQuaternion(_tmpParentQ);
   _tmpLocalDir
@@ -60,6 +79,7 @@ function aimBoneLocal(
     .applyQuaternion(_tmpParentQ.invert());
   _tmpTargetQ.setFromUnitVectors(_tmpUp, _tmpLocalDir);
   bone.quaternion.slerp(_tmpTargetQ, slerpAlpha);
+  bone.updateMatrixWorld(false);
 }
 
 // Young male medieval traveler Elias matching the uploaded reference portrait:
@@ -133,6 +153,7 @@ export function EliasTraveler({
   const { actions } = useAnimations(retargetedClips, rootRef);
   const currentActionRef = useRef<THREE.AnimationAction | null>(null);
   const activeMixamoRef = useRef<string | null>(null);
+  const stridePhaseRef = useRef(0);
 
   // Attach Elias's signature cloak, crimson sash, and map satchel directly to real skeleton bones!
   useEffect(() => {
@@ -280,27 +301,29 @@ export function EliasTraveler({
     activeMixamoRef.current = desired;
   }, [animState, actions]);
 
-  // Speed-matched playback + procedural layered bone overrides for Swim / Tread / Dive / Sit / Jump / Read / Cloak sway
+  // Full speed-matched procedural gait solver for legs, knees, feet, arms, cloak & water/sit poses!
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
+    const realSpeed = playerRuntime.speed;
+    const isMoving =
+      (animState === 'walk' || animState === 'run' || animState === 'shallow_walk' || animState === 'climb_out') &&
+      realSpeed > 0.25;
+    const isRun = animState === 'run' && realSpeed > 5.8;
+    const isWading = animState === 'shallow_walk';
 
-    // Match stride cadence strictly to real ground movement speed (no foot sliding!)
+    // Advance stride phase strictly proportional to real world speed -> crisp ground contact, zero skating!
+    if (isMoving) {
+      const strideLen = isRun ? 2.55 : isWading ? 1.95 : 2.1; // meters per full L+R cycle
+      stridePhaseRef.current += (realSpeed / strideLen) * Math.PI * 2 * dt;
+    }
+    const phase = stridePhaseRef.current;
+
     if (currentActionRef.current) {
-      if (animState === 'walk') {
-        currentActionRef.current.timeScale = THREE.MathUtils.clamp(moveSpeed / 4.8, 0.65, 1.35);
-      } else if (animState === 'shallow_walk') {
-        currentActionRef.current.timeScale = THREE.MathUtils.clamp(moveSpeed / 5.2, 0.55, 1.0);
-      } else if (animState === 'run') {
-        currentActionRef.current.timeScale = THREE.MathUtils.clamp(moveSpeed / 9.2, 0.85, 1.35);
-      } else if (animState === 'swim' || animState === 'tread_water') {
-        currentActionRef.current.timeScale = 0.72;
-      } else {
-        currentActionRef.current.timeScale = 0.92;
-      }
+      currentActionRef.current.timeScale = isRun ? 1.1 : isMoving ? 0.96 : 0.85;
     }
 
-    // Whole-body pitch/offset for swimming, diving, sitting by campfire, jumping
+    // Whole-body pitch & weighty vertical hip bob synced directly to step contact phase
     if (bodyPivotRef.current) {
       let targetRotX = 0;
       let targetY = 0;
@@ -315,71 +338,166 @@ export function EliasTraveler({
         targetY = 0.25 + Math.sin(t * 2.5) * 0.06;
       } else if (animState === 'sit_rest') {
         targetRotX = -0.06;
-        targetY = -0.52;
+        targetY = -0.48;
       } else if (animState === 'climb_out') {
-        targetRotX = 0.42;
-        targetY = 0.15;
+        targetRotX = 0.34;
+        targetY = 0.12;
       } else if (animState === 'jump' || animState === 'fall') {
-        targetRotX = 0.12;
-        targetY = 0.05;
+        targetRotX = 0.1;
+        targetY = 0.04;
+      } else if (isMoving) {
+        const speedNorm = Math.min(1, realSpeed / (isRun ? 9.4 : 5.1));
+        targetRotX = isRun ? 0.11 * speedNorm : 0.04 * speedNorm;
+        targetY = (Math.abs(Math.cos(phase)) * (isRun ? 0.065 : 0.038) - (isRun ? 0.025 : 0.015)) * speedNorm;
       }
-      bodyPivotRef.current.rotation.x = THREE.MathUtils.lerp(bodyPivotRef.current.rotation.x, targetRotX, 1 - Math.exp(-dt * 8));
-      bodyPivotRef.current.position.y = THREE.MathUtils.lerp(bodyPivotRef.current.position.y, targetY, 1 - Math.exp(-dt * 8));
+      bodyPivotRef.current.rotation.x = THREE.MathUtils.lerp(bodyPivotRef.current.rotation.x, targetRotX, 1 - Math.exp(-dt * 10));
+      bodyPivotRef.current.position.y = THREE.MathUtils.lerp(bodyPivotRef.current.position.y, targetY, 1 - Math.exp(-dt * 12));
+      bodyPivotRef.current.updateMatrixWorld(true);
     }
 
-    // Exact world-space arm & forearm pose solver (ZERO T-pose / Y-pose regardless of rig rest axes!)
-    const armK = 1 - Math.exp(-dt * 12);
-    const lDir = new THREE.Vector3();
-    const rDir = new THREE.Vector3();
-    const lfDir = new THREE.Vector3();
-    const rfDir = new THREE.Vector3();
+    // Exact hierarchical character-space limb solver (Hips -> Thigh -> Shin/Knee -> Foot/Ankle, Shoulder -> Arm -> ForeArm)
+    const k = 1 - Math.exp(-dt * 14);
+    const root = bodyPivotRef.current;
+
     if (animState === 'swim' || animState === 'dive') {
-      const stroke = t * 4.4;
-      lDir.set(0.28, 0.22 + Math.sin(stroke) * 0.65, 0.82 + Math.cos(stroke) * 0.35);
-      rDir.set(-0.28, 0.22 + Math.sin(stroke + Math.PI) * 0.65, 0.82 + Math.cos(stroke + Math.PI) * 0.35);
-      lfDir.copy(lDir);
-      rfDir.copy(rDir);
-      if (bones.LeftUpLeg) bones.LeftUpLeg.rotation.x = Math.sin(stroke * 2) * 0.42;
-      if (bones.RightUpLeg) bones.RightUpLeg.rotation.x = -Math.sin(stroke * 2) * 0.42;
+      const stroke = t * 4.6;
+      const kick = Math.sin(stroke * 2.0);
+      _lArmDir.set(0.28, 0.22 + Math.sin(stroke) * 0.65, 0.82 + Math.cos(stroke) * 0.35);
+      _rArmDir.set(-0.28, 0.22 + Math.sin(stroke + Math.PI) * 0.65, 0.82 + Math.cos(stroke + Math.PI) * 0.35);
+      _lForeDir.copy(_lArmDir);
+      _rForeDir.copy(_rArmDir);
+
+      _lThighDir.set(0.05, -0.92, kick * 0.42);
+      _rThighDir.set(-0.05, -0.92, -kick * 0.42);
+      _lShinDir.set(0.04, -0.92, kick * 0.22 - 0.26);
+      _rShinDir.set(-0.04, -0.92, -kick * 0.22 - 0.26);
+      _lFootDir.set(0.0, -0.78, 0.62);
+      _rFootDir.set(0.0, -0.78, 0.62);
     } else if (animState === 'tread_water') {
       const scull = t * 3.1;
-      lDir.set(0.75, -0.45 + Math.sin(scull) * 0.2, 0.35);
-      rDir.set(-0.75, -0.45 - Math.sin(scull) * 0.2, 0.35);
-      lfDir.set(0.5, -0.25, 0.72);
-      rfDir.set(-0.5, -0.25, 0.72);
-    } else if (animState === 'read') {
-      lDir.set(0.18, -0.82, 0.52);
-      rDir.set(-0.18, -0.82, 0.52);
-      lfDir.set(-0.12, 0.28, 0.94);
-      rfDir.set(0.12, 0.28, 0.94);
-      if (bones.Head) bones.Head.rotation.x = THREE.MathUtils.lerp(bones.Head.rotation.x, 0.34, armK);
-    } else if (animState === 'sit_rest') {
-      lDir.set(0.24, -0.86, 0.42);
-      rDir.set(-0.24, -0.86, 0.42);
-      lfDir.set(0.08, -0.42, 0.88);
-      rfDir.set(-0.08, -0.42, 0.88);
-      if (bones.LeftUpLeg) bones.LeftUpLeg.rotation.x = THREE.MathUtils.lerp(bones.LeftUpLeg.rotation.x, -1.32, armK);
-      if (bones.RightUpLeg) bones.RightUpLeg.rotation.x = THREE.MathUtils.lerp(bones.RightUpLeg.rotation.x, -1.32, armK);
-      if (bones.LeftLeg) bones.LeftLeg.rotation.x = THREE.MathUtils.lerp(bones.LeftLeg.rotation.x, 1.32, armK);
-      if (bones.RightLeg) bones.RightLeg.rotation.x = THREE.MathUtils.lerp(bones.RightLeg.rotation.x, 1.32, armK);
-    } else {
-      const moving = animState === 'walk' || animState === 'run' || animState === 'shallow_walk' || animState === 'climb_out';
-      const isRun = animState === 'run';
-      const swing = moving ? Math.sin(t * (isRun ? 9.8 : 5.6)) * (isRun ? 0.52 : 0.32) : Math.sin(t * 1.4) * 0.03;
-      const elbowFwd = isRun ? 0.72 : moving ? 0.32 : 0.16;
-      lDir.set(0.20, -0.96, swing);
-      rDir.set(-0.20, -0.96, -swing);
-      lfDir.set(0.14, -0.86, swing * 1.15 + elbowFwd);
-      rfDir.set(-0.14, -0.86, -swing * 1.15 + elbowFwd);
-    }
-    aimBoneLocal(bones.LeftArm, bodyPivotRef.current, lDir, armK);
-    aimBoneLocal(bones.RightArm, bodyPivotRef.current, rDir, armK);
-    aimBoneLocal(bones.LeftForeArm, bodyPivotRef.current, lfDir, armK);
-    aimBoneLocal(bones.RightForeArm, bodyPivotRef.current, rfDir, armK);
+      _lArmDir.set(0.74, -0.45 + Math.sin(scull) * 0.18, 0.35);
+      _rArmDir.set(-0.74, -0.45 - Math.sin(scull) * 0.18, 0.35);
+      _lForeDir.set(0.5, -0.25, 0.72);
+      _rForeDir.set(-0.5, -0.25, 0.72);
 
-    // Natural cloak cloth flutter
+      _lThighDir.set(0.06, -0.78, Math.sin(scull) * 0.38 + 0.18);
+      _rThighDir.set(-0.06, -0.78, -Math.sin(scull) * 0.38 + 0.18);
+      _lShinDir.set(0.04, -0.82, -0.45 + Math.cos(scull) * 0.22);
+      _rShinDir.set(-0.04, -0.82, -0.45 - Math.cos(scull) * 0.22);
+      _lFootDir.set(0.0, -0.3, 0.95);
+      _rFootDir.set(0.0, -0.3, 0.95);
+    } else if (animState === 'sit_rest') {
+      _lArmDir.set(0.24, -0.86, 0.42);
+      _rArmDir.set(-0.24, -0.86, 0.42);
+      _lForeDir.set(0.08, -0.42, 0.88);
+      _rForeDir.set(-0.08, -0.42, 0.88);
+
+      _lThighDir.set(0.08, -0.18, 0.98);
+      _rThighDir.set(-0.08, -0.18, 0.98);
+      _lShinDir.set(0.04, -0.98, 0.08);
+      _rShinDir.set(-0.04, -0.98, 0.08);
+      _lFootDir.set(0.0, 0.0, 1.0);
+      _rFootDir.set(0.0, 0.0, 1.0);
+    } else if (animState === 'jump' || animState === 'fall') {
+      _lArmDir.set(0.32, -0.68, 0.48);
+      _rArmDir.set(-0.32, -0.68, -0.35);
+      _lForeDir.set(0.22, -0.35, 0.82);
+      _rForeDir.set(-0.22, -0.58, 0.55);
+
+      _lThighDir.set(0.06, -0.76, 0.62);
+      _rThighDir.set(-0.06, -0.88, -0.42);
+      _lShinDir.set(0.04, -0.86, -0.35);
+      _rShinDir.set(-0.04, -0.72, -0.68);
+      _lFootDir.set(0.0, -0.12, 0.98);
+      _rFootDir.set(0.0, -0.42, 0.9);
+    } else if (animState === 'read') {
+      _lArmDir.set(0.18, -0.82, 0.52);
+      _rArmDir.set(-0.18, -0.82, 0.52);
+      _lForeDir.set(-0.12, 0.28, 0.94);
+      _rForeDir.set(0.12, 0.28, 0.94);
+
+      _lThighDir.set(0.03, -1.0, 0.0);
+      _rThighDir.set(-0.03, -1.0, 0.0);
+      _lShinDir.set(0.0, -1.0, -0.02);
+      _rShinDir.set(0.0, -1.0, -0.02);
+      _lFootDir.set(0.0, 0.0, 1.0);
+      _rFootDir.set(0.0, 0.0, 1.0);
+      if (bones.Head) bones.Head.rotation.x = THREE.MathUtils.lerp(bones.Head.rotation.x, 0.34, k);
+    } else if (isMoving) {
+      // Natural human heel-to-toe gait!
+      const speedNorm = THREE.MathUtils.clamp(realSpeed / (isRun ? 9.4 : 5.1), 0.35, 1.15);
+      const thighAmp = (isRun ? 0.62 : isWading ? 0.52 : 0.42) * speedNorm;
+      const kneeLiftAmp = (isRun ? 0.85 : isWading ? 0.72 : 0.48) * speedNorm;
+
+      const sL = Math.sin(phase);
+      const sR = Math.sin(phase + Math.PI);
+      // Swing knee flexes strictly as leg travels forward past mid-stance -> lifting foot cleanly off ground!
+      const liftL = Math.max(0, Math.cos(phase));
+      const liftR = Math.max(0, Math.cos(phase + Math.PI));
+
+      // Back knee folds slightly during push-off as well
+      const backBendL = Math.max(0, -sL) * (isRun ? 0.52 : 0.22);
+      const backBendR = Math.max(0, -sR) * (isRun ? 0.52 : 0.22);
+
+      const bendL = 0.04 + liftL * kneeLiftAmp + backBendL;
+      const bendR = 0.04 + liftR * kneeLiftAmp + backBendR;
+
+      const lThighFwd = sL * thighAmp;
+      const rThighFwd = sR * thighAmp;
+
+      _lThighDir.set(0.02, -Math.cos(lThighFwd), Math.sin(lThighFwd));
+      _rThighDir.set(-0.02, -Math.cos(rThighFwd), Math.sin(rThighFwd));
+
+      const lShinAngle = lThighFwd - bendL;
+      const rShinAngle = rThighFwd - bendR;
+      _lShinDir.set(0.01, -Math.cos(lShinAngle), Math.sin(lShinAngle));
+      _rShinDir.set(-0.01, -Math.cos(rShinAngle), Math.sin(rShinAngle));
+
+      // Heel-strike (toe slightly raised when foot forward) -> flat stance -> toe-off (toe tilted down pushing behind)
+      const lFootPitch = THREE.MathUtils.clamp(sL * 0.28 - liftL * 0.14, -0.36, 0.28);
+      const rFootPitch = THREE.MathUtils.clamp(sR * 0.28 - liftR * 0.14, -0.36, 0.28);
+      _lFootDir.set(0.0, Math.sin(lFootPitch), Math.cos(lFootPitch));
+      _rFootDir.set(0.0, Math.sin(rFootPitch), Math.cos(rFootPitch));
+
+      // Opposite arm swing synced strictly to leg phase!
+      const armAmp = (isRun ? 0.56 : 0.34) * speedNorm;
+      const elbowFwd = isRun ? 0.72 : 0.32;
+      _lArmDir.set(0.18, -0.96, -sL * armAmp);
+      _rArmDir.set(-0.18, -0.96, -sR * armAmp);
+      _lForeDir.set(0.12, -0.84, -sL * armAmp * 1.15 + elbowFwd);
+      _rForeDir.set(-0.12, -0.84, -sR * armAmp * 1.15 + elbowFwd);
+    } else {
+      // Relaxed grounded idle stance: feet planted flat shoulder-width apart, arms resting naturally at sides
+      const breath = Math.sin(t * 1.45) * 0.025;
+      _lArmDir.set(0.20, -0.96, breath);
+      _rArmDir.set(-0.20, -0.96, -breath);
+      _lForeDir.set(0.14, -0.88, 0.16 + breath);
+      _rForeDir.set(-0.14, -0.88, 0.16 - breath);
+
+      _lThighDir.set(0.035, -0.998, 0.0);
+      _rThighDir.set(-0.035, -0.998, 0.0);
+      _lShinDir.set(0.0, -0.999, -0.02);
+      _rShinDir.set(0.0, -0.999, -0.02);
+      _lFootDir.set(0.0, 0.0, 1.0);
+      _rFootDir.set(0.0, 0.0, 1.0);
+    }
+
+    // Solve in strict parent -> child order so knees & ankles never lag behind thighs!
+    aimBoneLocal(bones.LeftArm, root, _lArmDir, k);
+    aimBoneLocal(bones.RightArm, root, _rArmDir, k);
+    aimBoneLocal(bones.LeftForeArm, root, _lForeDir, k);
+    aimBoneLocal(bones.RightForeArm, root, _rForeDir, k);
+
+    aimBoneLocal(bones.LeftUpLeg, root, _lThighDir, k);
+    aimBoneLocal(bones.RightUpLeg, root, _rThighDir, k);
+    aimBoneLocal(bones.LeftLeg, root, _lShinDir, k);
+    aimBoneLocal(bones.RightLeg, root, _rShinDir, k);
+    aimBoneLocal(bones.LeftFoot, root, _lFootDir, k);
+    aimBoneLocal(bones.RightFoot, root, _rFootDir, k);
+
+    // Natural cloak cloth flutter synced to live realSpeed
     if (cloakRef.current) {
-      const speedFactor = Math.min(1, moveSpeed / 9);
+      const speedFactor = Math.min(1, realSpeed / 9);
       cloakRef.current.rotation.x =
         0.08 + speedFactor * 0.34 + Math.sin(t * (2.6 + speedFactor * 5.2)) * (0.04 + speedFactor * 0.08);
     }

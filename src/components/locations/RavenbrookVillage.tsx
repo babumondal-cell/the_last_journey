@@ -1,12 +1,73 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import { LANDMARKS, getTerrainHeight } from '../../data/worldLayout';
 import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { GLTFProp } from '../../systems/ModelAssets';
+import { registerBoxCollider, registerCircleCollider, removeCollidersByPrefix } from '../../utils/collisionWorld';
 import { interactableRegistry, playerRuntime } from '../../utils/playerState';
 import { SmokePlume, WoodenFenceRow } from './BuildingKit';
 import { MedievalGLBBuilding } from './MedievalGLB';
 import { HumanoidNPC } from '../character/HumanoidRig';
+
+function InteractiveChest({
+  id,
+  position,
+  rotationY = 0,
+  reward,
+}: {
+  id: string;
+  position: [number, number, number];
+  rotationY?: number;
+  reward: { id: string; name: string; kind: 'key' | 'supply' | 'keepsake'; description: string };
+}) {
+  const opened = useGameStore((s) => s.openedChests.includes(id));
+  const openChest = useGameStore((s) => s.openChest);
+  const lidRef = useRef<THREE.Mesh>(null);
+
+  useEffect(() => {
+    registerBoxCollider(`chest_${id}`, position[0], position[2], 0.58, 0.42, rotationY, position[1] - 1, position[1] + 1.1, null, 'stall');
+    interactableRegistry.set(`chest_${id}`, {
+      id: `chest_${id}`,
+      label: opened ? 'Empty Chest' : 'Open Supply Chest',
+      hint: 'E',
+      x: position[0],
+      y: position[1],
+      z: position[2],
+      radius: 2.8,
+      outdoorOnly: true,
+      onInteract: () => {
+        if (!opened) {
+          audioManager.playSfx('chime', 0.55);
+          openChest(id, reward);
+        }
+      },
+    });
+    return () => {
+      interactableRegistry.delete(`chest_${id}`);
+    };
+  }, [id, opened, openChest, position, rotationY, reward]);
+
+  useFrame((_, rawDelta) => {
+    if (lidRef.current) {
+      lidRef.current.rotation.x = THREE.MathUtils.lerp(lidRef.current.rotation.x, opened ? -1.4 : 0, Math.min(rawDelta, 0.05) * 6);
+    }
+  });
+
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.05, 0.56, 0.68]} />
+        <meshStandardMaterial color="#593f28" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.56, -0.34]} ref={lidRef}>
+        <boxGeometry args={[1.08, 0.16, 0.7]} />
+        <meshStandardMaterial color="#4a3320" roughness={0.9} />
+      </mesh>
+    </group>
+  );
+}
 
 function StreetLanternGLB({
   position,
@@ -33,8 +94,31 @@ export function RavenbrookVillage() {
   const openDialogue = useGameStore((s) => s.openDialogue);
   const openDocument = useGameStore((s) => s.openDocument);
   const teleportTo = useGameStore((s) => s.teleportTo);
+  const tavernDoorOpen = useGameStore((s) => Boolean(s.doorsOpen.tavern_door));
+  const toggleDoor = useGameStore((s) => s.toggleDoor);
 
   useEffect(() => {
+    // Register SOLID colliders for every Ravenbrook building, stall, cart, well, tower & mill!
+    removeCollidersByPrefix('rv_');
+    registerCircleCollider('rv_well', LANDMARKS.villageWell.x, LANDMARKS.villageWell.z, 1.85, -10, 12, null, 'well');
+    registerBoxCollider('rv_inn', -15.2, 11.2, 4.4, 5.1, Math.PI * 0.48, -10, 16, null, 'building');
+    registerBoxCollider('rv_blacksmith', 15.0, 11.0, 3.8, 4.4, -Math.PI * 0.52, -10, 14, null, 'building');
+    registerBoxCollider('rv_house1', 13.2, -5.8, 3.6, 4.0, -Math.PI * 0.68, -10, 14, null, 'building');
+    registerBoxCollider('rv_house3', -12.6, -2.5, 3.4, 3.8, Math.PI * 0.42, -10, 14, null, 'building');
+    registerBoxCollider('rv_house4', 11.4, -18.5, 3.2, 3.4, -Math.PI * 0.55, -10, 14, null, 'building');
+    registerBoxCollider('rv_stable', 11.2, 22.8, 3.2, 3.6, -Math.PI * 0.36, -10, 12, null, 'building');
+    registerBoxCollider('rv_belltower', -19.8, -10.5, 2.8, 2.8, 0.75, -10, 24, null, 'building');
+    registerCircleCollider('rv_mill', LANDMARKS.windmill.x, LANDMARKS.windmill.z, 3.4, -10, 22, null, 'pillar');
+    registerBoxCollider('rv_stall1', 5.8, 2.5, 1.9, 1.1, -0.65, -10, 6, null, 'stall');
+    registerBoxCollider('rv_stall2', -7.2, 2.0, 1.9, 1.1, 0.78, -10, 6, null, 'stall');
+    registerBoxCollider('rv_cart1', -8.8, 19.5, 1.25, 1.9, 0.55, -10, 6, null, 'cart');
+    registerBoxCollider('rv_cart2', 6.5, 16.5, 1.25, 1.9, -0.8, -10, 6, null, 'cart');
+    registerBoxCollider('rv_notice', -5.5, 16.5, 1.0, 0.35, 0.35, -10, 5, null, 'prop');
+    registerCircleCollider('rv_lamp1', -8.8, 22.8, 0.38, -10, 6, null, 'prop');
+    registerCircleCollider('rv_lamp2', -9.5, 13.8, 0.38, -10, 6, null, 'prop');
+    registerCircleCollider('rv_lamp3', 7.5, 12.2, 0.38, -10, 6, null, 'prop');
+    registerCircleCollider('rv_lamp4', 2.2, -16, 0.38, -10, 6, null, 'prop');
+
     const ry = getTerrainHeight(LANDMARKS.elderRowan.x, LANDMARKS.elderRowan.z);
     interactableRegistry.set('elder_rowan', {
       id: 'elder_rowan',
@@ -64,18 +148,22 @@ export function RavenbrookVillage() {
     const ty = getTerrainHeight(LANDMARKS.tavernDoor.x, LANDMARKS.tavernDoor.z);
     interactableRegistry.set('tavern_enter', {
       id: 'tavern_enter',
-      label: 'Enter The Gilded Trout Inn',
+      label: tavernDoorOpen ? 'Enter The Gilded Trout Inn' : 'Open Inn Door',
       hint: 'E',
       x: LANDMARKS.tavernDoor.x,
       y: ty,
       z: LANDMARKS.tavernDoor.z,
-      radius: 4.0,
+      radius: 4.1,
       outdoorOnly: true,
       onInteract: () => {
         audioManager.playSfx('door');
+        if (!tavernDoorOpen) {
+          toggleDoor('tavern_door');
+          return;
+        }
         playerRuntime.outdoorReturn = {
-          x: LANDMARKS.tavernDoor.x + 1.8,
-          z: LANDMARKS.tavernDoor.z + 2.4,
+          x: LANDMARKS.tavernDoor.x + 2.2,
+          z: LANDMARKS.tavernDoor.z + 2.2,
           yaw: Math.PI * 0.15,
         };
         playerRuntime.inInterior = 'tavern_interior';
@@ -97,12 +185,13 @@ export function RavenbrookVillage() {
     });
 
     return () => {
+      removeCollidersByPrefix('rv_');
       interactableRegistry.delete('elder_rowan');
       interactableRegistry.delete('garrick_smith');
       interactableRegistry.delete('tavern_enter');
       interactableRegistry.delete('notice_board');
     };
-  }, [openDialogue, openDocument, teleportTo]);
+  }, [openDialogue, openDocument, teleportTo, tavernDoorOpen, toggleDoor]);
 
   const wellY = getTerrainHeight(LANDMARKS.villageWell.x, LANDMARKS.villageWell.z);
   const boardY = getTerrainHeight(-5.5, 16.5);
@@ -286,6 +375,19 @@ export function RavenbrookVillage() {
       <WoodenFenceRow start={[11, 2]} end={[22, 0]} getHeight={getTerrainHeight} />
       <WoodenFenceRow start={[-17, 19]} end={[-9, 25]} getHeight={getTerrainHeight} />
       <WoodenFenceRow start={[15, -14]} end={[25, -19]} getHeight={getTerrainHeight} />
+
+      {/* Lootable supply chest near market stall */}
+      <InteractiveChest
+        id="village_market_chest"
+        position={[3.8, getTerrainHeight(3.8, 3.2), 3.2]}
+        rotationY={-0.6}
+        reward={{
+          id: 'herbal_poultice',
+          name: 'Herbal Poultice',
+          kind: 'supply',
+          description: 'Wild yarrow & linen wrap gathered from Ravenbrook’s herbalist.',
+        }}
+      />
 
       {/* REAL Rigged Medieval NPCs with smooth Idle animations */}
       <HumanoidNPC

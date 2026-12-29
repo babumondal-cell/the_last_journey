@@ -34,8 +34,9 @@ export const MODEL_PATHS = {
   deadTrunk: '/assets/vegetation/dead_tree_trunk/dead_tree_trunk_1k.gltf',
   dryBranches: '/assets/vegetation/dry_branches_medium_01/dry_branches_medium_01_1k.gltf',
 
-  // Characters (Mixamo adult human repainted for Elias + Quaternius CC0 NPCs)
-  elias: '/assets/characters/elias_human.glb',
+  // Characters (Realistic young male medieval traveler Elias + Mixamo locomotion clips + Quaternius NPCs)
+  elias: '/assets/characters/elias_traveler.glb',
+  mixamoLocomotion: '/assets/animations/mixamo_locomotion.glb',
   elderRowan: '/assets/characters/elder_rowan_cleric.glb',
   mara: '/assets/characters/npc_monk.glb',
   garrick: '/assets/characters/npc_warrior.glb',
@@ -225,6 +226,7 @@ export function InstancedGLTFScatter({
 
 export function preloadCoreModels() {
   useGLTF.preload(MODEL_PATHS.elias);
+  useGLTF.preload(MODEL_PATHS.mixamoLocomotion);
   useGLTF.preload(MODEL_PATHS.elderRowan);
   useGLTF.preload(MODEL_PATHS.rockMoss1);
   useGLTF.preload(MODEL_PATHS.rockMoss2);

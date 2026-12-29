@@ -13,6 +13,7 @@ import {
 } from '../../data/worldLayout';
 import { useGameStore } from '../../store/useGameStore';
 import { InstancedGLTFScatter, type InstanceTransform } from '../../systems/ModelAssets';
+import { registerCircleCollider, removeCollidersByPrefix } from '../../utils/collisionWorld';
 
 function createRng(seed: number) {
   let s = seed >>> 0;
@@ -615,7 +616,22 @@ export function VegetationSystem() {
       clumpRef.current.instanceMatrix.needsUpdate = true;
       if (clumpRef.current.instanceColor) clumpRef.current.instanceColor.needsUpdate = true;
     }
-  }, [oaks, spruces, snags, meadowClumps, dummy, col]);
+
+    // Register solid collision cylinders for EVERY tree trunk & large/medium mossy rock boulder!
+    removeCollidersByPrefix('veg_');
+    oaks.forEach((t, i) => registerCircleCollider(`veg_oak_${i}`, t.x, t.z, 0.56 * t.s, t.y, t.y + 8, null, 'tree'));
+    spruces.forEach((t, i) => registerCircleCollider(`veg_spruce_${i}`, t.x, t.z, 0.48 * t.s, t.y, t.y + 10, null, 'tree'));
+    snags.forEach((t, i) => registerCircleCollider(`veg_snag_${i}`, t.x, t.z, 0.45 * t.s, t.y, t.y + 7, null, 'tree'));
+    rock1Transforms.forEach((r, i) =>
+      registerCircleCollider(`veg_r1_${i}`, r.x, r.z, 0.88 * (r.sx ?? 1), r.y - 1, r.y + 2.4 * (r.sy ?? 1), null, 'rock')
+    );
+    rock2Transforms.forEach((r, i) =>
+      registerCircleCollider(`veg_r2_${i}`, r.x, r.z, 0.88 * (r.sx ?? 1), r.y - 1, r.y + 2.4 * (r.sy ?? 1), null, 'rock')
+    );
+    return () => {
+      removeCollidersByPrefix('veg_');
+    };
+  }, [oaks, spruces, snags, meadowClumps, rock1Transforms, rock2Transforms, dummy, col]);
 
   useFrame((_, rawDelta) => {
     windTimeRef.current.value += Math.min(rawDelta, 0.05);

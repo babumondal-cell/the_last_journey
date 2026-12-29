@@ -1,5 +1,23 @@
 import { LANDMARKS, getTerrainHeight } from '../data/worldLayout';
 
+export type WaterState = 'dry' | 'shallow' | 'deep' | 'underwater';
+export type PlayerAnimState =
+  | 'idle'
+  | 'walk'
+  | 'run'
+  | 'jump'
+  | 'fall'
+  | 'land'
+  | 'shallow_walk'
+  | 'swim'
+  | 'tread_water'
+  | 'dive'
+  | 'climb_out'
+  | 'sit_rest'
+  | 'interact'
+  | 'read'
+  | 'talk';
+
 // High-frequency mutable state read directly inside useFrame and minimap canvas rAF.
 // Never triggers React re-renders.
 export const playerRuntime = {
@@ -13,12 +31,22 @@ export const playerRuntime = {
   verticalVel: 0,
   grounded: true,
   isRunning: false,
-  animState: 'idle' as 'idle' | 'walk' | 'run' | 'jump' | 'land' | 'interact' | 'read' | 'dialogue',
+  waterState: 'dry' as WaterState,
+  waterDepth: 0,
+  isDiving: false,
+  isSitting: false,
+  climbTimer: 0,
+  burnCooldown: 0,
+  lastHitId: null as string | null,
+  lastHitTag: null as string | null,
+  animState: 'idle' as PlayerAnimState,
   landTimer: 0,
   interactTimer: 0,
   inInterior: null as null | 'tavern_interior' | 'house_interior',
   outdoorReturn: { x: LANDMARKS.tavernDoor.x as number, z: (LANDMARKS.tavernDoor.z + 2.6) as number, yaw: Math.PI },
   nearestInteractableId: null as string | null,
+  drawCalls: 0,
+  triangles: 0,
 };
 
 export interface InteractableDef {

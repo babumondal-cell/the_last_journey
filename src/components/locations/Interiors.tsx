@@ -4,11 +4,8 @@ import * as THREE from 'three';
 import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { GLTFProp } from '../../systems/ModelAssets';
-import {
-  createPaintingTexture,
-  createSoftGlowTexture,
-  getTiledTextureSet,
-} from '../../systems/TextureLibrary';
+import { createPaintingTexture, createSoftGlowTexture, getTiledTextureSet } from '../../systems/TextureLibrary';
+import { registerBoxCollider, removeCollidersByPrefix, setColliderEnabled } from '../../utils/collisionWorld';
 import { interactableRegistry, playerRuntime } from '../../utils/playerState';
 import { HumanoidNPC } from '../character/HumanoidRig';
 
@@ -123,6 +120,12 @@ export function TavernInterior() {
   const plasterTex = useMemo(() => getTiledTextureSet('plaster', 3, 2), []);
 
   useEffect(() => {
+    removeCollidersByPrefix('tav_');
+    registerBoxCollider('tav_table1', -2.8, -1.6, 1.05, 0.72, 0, -2, 3, 'tavern_interior', 'stall');
+    registerBoxCollider('tav_table2', 2.8, 2.0, 0.72, 1.05, 0, -2, 3, 'tavern_interior', 'stall');
+    registerBoxCollider('tav_bar', 3.6, -4.6, 2.65, 0.58, 0, -2, 3, 'tavern_interior', 'stall');
+    registerBoxCollider('tav_hearth', -7.6, -0.5, 0.85, 2.0, 0, -2, 4, 'tavern_interior', 'wall');
+
     interactableRegistry.set('tavern_exit', {
       id: 'tavern_exit',
       label: 'Exit to Ravenbrook Village',
@@ -151,6 +154,7 @@ export function TavernInterior() {
       onInteract: () => openDialogue('mara_tavern'),
     });
     return () => {
+      removeCollidersByPrefix('tav_');
       interactableRegistry.delete('tavern_exit');
       interactableRegistry.delete('mara_npc');
     };
@@ -283,6 +287,15 @@ export function HouseInterior() {
   const steamRef = useRef<THREE.Group>(null);
 
   useEffect(() => {
+    removeCollidersByPrefix('hs_');
+    registerBoxCollider('hs_table', -3.4, 1.2, 1.05, 0.72, 0, -2, 3, 'house_interior', 'stall');
+    registerBoxCollider('hs_bath', 5.2, -1.8, 1.65, 1.15, 0, -2, 3, 'house_interior', 'stall');
+    registerBoxCollider('hs_bed', 4.5, 3.2, 1.35, 1.75, 0, -2, 3, 'house_interior', 'stall');
+    registerBoxCollider('hs_part_l', -5.9, -5.0, 2.3, 0.35, 0, -2, 6, 'house_interior', 'wall');
+    registerBoxCollider('hs_part_r', 3.6, -5.0, 4.5, 0.35, 0, -2, 6, 'house_interior', 'wall');
+    registerBoxCollider('hs_shelf_door', -2.0, -4.65, 1.5, 0.45, 0, -2, 6, 'house_interior', 'door');
+    setColliderEnabled('hs_shelf_door', !secretRoomOpen);
+
     interactableRegistry.set('house_exit', {
       id: 'house_exit',
       label: 'Exit Mercer Homestead',
@@ -325,6 +338,7 @@ export function HouseInterior() {
       onInteract: () => openDocument('fathers_journal'),
     });
     return () => {
+      removeCollidersByPrefix('hs_');
       interactableRegistry.delete('house_exit');
       interactableRegistry.delete('bookshelf_latch');
       interactableRegistry.delete('fathers_journal');

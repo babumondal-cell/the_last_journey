@@ -1,8 +1,11 @@
 import { useEffect, useRef } from 'react';
 import {
+  Backpack,
   Compass,
+  Heart,
   Image as ImageIcon,
   Map as MapIcon,
+  Save,
   ScrollText,
   SlidersHorizontal,
   Volume2,
@@ -125,6 +128,10 @@ export function HUD() {
   const toggleMap = useGameStore((s) => s.toggleMap);
   const toggleGallery = useGameStore((s) => s.toggleGallery);
   const toggleSettings = useGameStore((s) => s.toggleSettings);
+  const toggleInventory = useGameStore((s) => s.toggleInventory);
+  const saveGame = useGameStore((s) => s.saveGame);
+  const health = useGameStore((s) => s.health);
+  const waterState = useGameStore((s) => s.waterState);
   const fpsEstimate = useGameStore((s) => s.fpsEstimate);
   const quality = useGameStore((s) => s.quality);
   const lightingPreset = useGameStore((s) => s.lightingPreset);
@@ -146,16 +153,39 @@ export function HUD() {
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-5">
+      {/* Subtle underwater tint when diving below river surface */}
+      {waterState === 'underwater' && (
+        <div
+          className="absolute inset-0 pointer-events-none transition-opacity duration-300"
+          style={{
+            background: 'radial-gradient(circle, rgba(24, 78, 86, 0.25) 0%, rgba(10, 42, 48, 0.62) 100%)',
+          }}
+        />
+      )}
       {/* Top Row */}
       <div className="flex items-start justify-between gap-4">
         {/* Left: Minimap & zone badge */}
         <div className="flex items-center gap-3.5 pointer-events-auto">
           <MiniMap />
-          <div className="hidden sm:flex flex-col gap-0.5 glass-panel rounded-sm px-3 py-2">
+          <div className="hidden sm:flex flex-col gap-1 glass-panel rounded-sm px-3 py-2">
             <span className="font-display text-xs tracking-[0.2em] uppercase text-[#e6c57a]">
               {zoneMeta.title}
             </span>
             <span className="text-[11px] text-[#e0d4bc]/90">{zoneMeta.subtitle}</span>
+            <div className="flex items-center gap-2 mt-0.5">
+              <Heart className="w-3 h-3 text-[#c85a4a] fill-[#c85a4a]" />
+              <div className="w-24 h-1.5 bg-white/15 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#b84638] to-[#de785c] transition-all duration-300"
+                  style={{ width: `${health}%` }}
+                />
+              </div>
+              {waterState !== 'dry' && (
+                <span className="text-[9px] uppercase tracking-[0.14em] text-[#8fd4e0] font-semibold">
+                  {waterState === 'shallow' ? 'Wading' : waterState === 'underwater' ? 'Underwater' : 'Swimming'}
+                </span>
+              )}
+            </div>
             <div className="mt-0.5 flex items-center gap-2 text-[10px] tracking-[0.14em] uppercase text-[#cbbda4]/85">
               <span>{lightingPreset}</span>
               <span>•</span>
@@ -169,6 +199,20 @@ export function HUD() {
         {/* Right: Active quest tracker + quick buttons */}
         <div className="flex flex-col items-end gap-2.5 pointer-events-auto">
           <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => toggleInventory(true)}
+              title="Traveller Satchel & Inventory [I]"
+              className="glass-panel p-2 rounded-sm hover:border-[#d6b16a]/70 text-[#e8dcc4] transition"
+            >
+              <Backpack className="w-4 h-4 text-[#d6b16a]" />
+            </button>
+            <button
+              onClick={() => saveGame(playerRuntime.x, playerRuntime.y, playerRuntime.z, playerRuntime.yaw)}
+              title="Quick Save [F5]"
+              className="glass-panel p-2 rounded-sm hover:border-[#d6b16a]/70 text-[#e8dcc4] transition"
+            >
+              <Save className="w-4 h-4 text-[#d6b16a]" />
+            </button>
             <button
               onClick={() => {
                 audioManager.playSfx('parchment');
@@ -262,15 +306,16 @@ export function HUD() {
           </button>
         )}
 
-        <div className="text-[10px] tracking-[0.16em] uppercase text-[#d8cbb2]/60 flex flex-wrap justify-center gap-3">
-          <span>WASD Move</span>
+        <div className="text-[10px] tracking-[0.16em] uppercase text-[#d8cbb2]/65 flex flex-wrap justify-center gap-3">
+          <span>WASD Move/Swim</span>
           <span>Shift Run</span>
-          <span>Space Jump</span>
-          <span>Drag Orbit</span>
-          <span>Scroll Zoom</span>
+          <span>Space Jump/Surface</span>
+          <span>Ctrl Dive</span>
           <span>E Interact</span>
+          <span>I Satchel</span>
           <span>L Letter</span>
           <span>M Map</span>
+          <span>F5 Save</span>
         </div>
       </div>
     </div>

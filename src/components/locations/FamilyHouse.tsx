@@ -1,31 +1,52 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import { LANDMARKS, getTerrainHeight } from '../../data/worldLayout';
 import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { GLTFProp } from '../../systems/ModelAssets';
+import { registerBoxCollider, registerCircleCollider, removeCollidersByPrefix } from '../../utils/collisionWorld';
 import { interactableRegistry, playerRuntime } from '../../utils/playerState';
 import { WoodenFenceRow } from './BuildingKit';
 import { MedievalGLBBuilding } from './MedievalGLB';
 
-// Location C: Abandoned two-storey medieval Mercer Homestead on the eastern knoll (sculpted GLB + PBR!)
+// Location C: Abandoned two-storey medieval Mercer Homestead on the eastern knoll (solid collisions + animated door!)
 export function FamilyHouse() {
   const teleportTo = useGameStore((s) => s.teleportTo);
+  const houseDoorOpen = useGameStore((s) => Boolean(s.doorsOpen.house_door));
+  const toggleDoor = useGameStore((s) => s.toggleDoor);
+  const openedPorchChest = useGameStore((s) => s.openedChests.includes('homestead_chest'));
+  const openChest = useGameStore((s) => s.openChest);
+  const lidRef = useRef<THREE.Mesh>(null);
 
   useEffect(() => {
+    removeCollidersByPrefix('fh_');
+    // Solid exterior house walls so Elias can NEVER walk through walls!
+    registerBoxCollider('fh_main_house', LANDMARKS.familyHouse.x, LANDMARKS.familyHouse.z, 4.4, 5.2, -Math.PI * 0.52, -10, 18, null, 'building');
+    registerCircleCollider('fh_lamp', 35.0, -4.4, 0.36, -10, 6, null, 'prop');
+    registerCircleCollider('fh_stump', 34.2, -11.5, 0.72, -10, 5, null, 'prop');
+    registerBoxCollider('fh_fence_s', 41, 1.5, 7.2, 0.28, 0, -10, 5, null, 'fence');
+    registerBoxCollider('fh_fence_n', 41, -18.5, 7.2, 0.28, 0, -10, 5, null, 'fence');
+
     const dy = getTerrainHeight(LANDMARKS.familyHouseDoor.x, LANDMARKS.familyHouseDoor.z);
     interactableRegistry.set('house_enter', {
       id: 'house_enter',
-      label: 'Enter The Mercer Homestead',
+      label: houseDoorOpen ? 'Enter The Mercer Homestead' : 'Unbar & Open Front Door',
       hint: 'E',
       x: LANDMARKS.familyHouseDoor.x,
       y: dy,
       z: LANDMARKS.familyHouseDoor.z,
-      radius: 4.2,
+      radius: 4.5,
       outdoorOnly: true,
       onInteract: () => {
         audioManager.playSfx('door');
+        if (!houseDoorOpen) {
+          toggleDoor('house_door');
+          useGameStore.getState().pushToast('Door Opened', 'Press E again to step inside the Mercer Homestead.');
+          return;
+        }
         playerRuntime.outdoorReturn = {
-          x: LANDMARKS.familyHouseDoor.x - 2.6,
+          x: LANDMARKS.familyHouseDoor.x - 3.0,
           z: LANDMARKS.familyHouseDoor.z + 1.0,
           yaw: Math.PI * 0.5,
         };
@@ -33,10 +54,41 @@ export function FamilyHouse() {
         teleportTo(0, 6.2, Math.PI, 'house_interior', 0);
       },
     });
+
+    interactableRegistry.set('homestead_chest', {
+      id: 'homestead_chest',
+      label: openedPorchChest ? 'Empty Chest' : 'Open Old Chest',
+      hint: 'E',
+      x: 36.2,
+      y: getTerrainHeight(36.2, -10.5),
+      z: -10.5,
+      radius: 2.9,
+      outdoorOnly: true,
+      onInteract: () => {
+        if (!openedPorchChest) {
+          audioManager.playSfx('chime', 0.6);
+          openChest('homestead_chest', {
+            id: 'old_valley_key',
+            name: 'Iron Homestead Key',
+            kind: 'key',
+            description: 'Tarnished iron key hidden beneath the eaves by Thomas Mercer.',
+          });
+        }
+      },
+    });
+
     return () => {
+      removeCollidersByPrefix('fh_');
       interactableRegistry.delete('house_enter');
+      interactableRegistry.delete('homestead_chest');
     };
-  }, [teleportTo]);
+  }, [teleportTo, houseDoorOpen, toggleDoor, openedPorchChest, openChest]);
+
+  useFrame((_, rawDelta) => {
+    if (lidRef.current) {
+      lidRef.current.rotation.x = THREE.MathUtils.lerp(lidRef.current.rotation.x, openedPorchChest ? -1.4 : 0, Math.min(rawDelta, 0.05) * 6);
+    }
+  });
 
   const baseY = getTerrainHeight(LANDMARKS.familyHouse.x, LANDMARKS.familyHouse.z);
 
@@ -70,6 +122,18 @@ export function FamilyHouse() {
           <meshStandardMaterial color="#ffd48a" emissive="#ff9933" emissiveIntensity={2.6} toneMapped={false} />
         </mesh>
         <pointLight position={[0, 2.75, 0]} color="#ffa64a" intensity={8.2} distance={15} decay={2} />
+      </group>
+
+      {/* Abandoned porch chest */}
+      <group position={[36.2, getTerrainHeight(36.2, -10.5), -10.5]} rotation={[0, -Math.PI * 0.5, 0]}>
+        <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.05, 0.56, 0.68]} />
+          <meshStandardMaterial color="#593f28" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0.56, -0.34]} ref={lidRef}>
+          <boxGeometry args={[1.08, 0.16, 0.7]} />
+          <meshStandardMaterial color="#4a3320" roughness={0.9} />
+        </mesh>
       </group>
 
       {/* Broken weathered wooden garden fence (clear of stone foundations!) */}

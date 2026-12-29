@@ -102,14 +102,21 @@ export function DialogueModal() {
 
       <div className="relative z-10 max-w-3xl w-full mx-auto px-6 pb-8 animate-fade-up">
         <div className="glass-panel rounded-sm p-6 sm:p-7">
-          <div className="flex items-baseline justify-between mb-2">
-            <div>
-              <h3 className="font-display text-lg tracking-[0.14em] text-[#e6c57a]">
-                {node.speaker}
-              </h3>
-              <span className="text-[11px] uppercase tracking-[0.18em] text-[#bfb39d]/80">
-                {node.role}
-              </span>
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/assets/characters/elias-portrait.jpg"
+                alt="Elias"
+                className="w-12 h-12 rounded-sm object-cover object-top border border-[#d6b16a]/55 shadow-md"
+              />
+              <div>
+                <h3 className="font-display text-lg tracking-[0.14em] text-[#e6c57a]">
+                  {node.speaker}
+                </h3>
+                <span className="text-[11px] uppercase tracking-[0.18em] text-[#bfb39d]/80">
+                  {node.role}
+                </span>
+              </div>
             </div>
             <button
               onClick={() => openDialogue(null)}

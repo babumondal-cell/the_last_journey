@@ -1,11 +1,6 @@
 import { create } from 'zustand';
-import {
-  INITIAL_QUESTS,
-  type QuestStep,
-} from '../data/gameData';
-import {
-  QUALITY_PROFILES,
-} from '../data/lightingPresets';
+import { INITIAL_QUESTS, type QuestStep } from '../data/gameData';
+import { QUALITY_PROFILES } from '../data/lightingPresets';
 import {
   LANDMARKS,
   type LightingPresetId,
@@ -13,9 +8,17 @@ import {
   type WeatherId,
   type ZoneId,
 } from '../data/worldLayout';
+import type { WaterState } from '../utils/playerState';
 
 export type GamePhase = 'title' | 'playing' | 'paused';
-export type PlayerAnimHint = 'idle' | 'walk' | 'run' | 'jump' | 'interact' | 'read' | 'dialogue';
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  kind: 'letter' | 'relic' | 'key' | 'supply' | 'keepsake';
+  description: string;
+  docId?: string;
+}
 
 export interface InteractPrompt {
   id: string;
@@ -38,6 +41,8 @@ export interface TeleportRequest {
   nonce: number;
 }
 
+const SAVE_KEY = 'the_last_journey_save_v1';
+
 interface GameState {
   phase: GamePhase;
   currentZone: ZoneId;
@@ -56,13 +61,23 @@ interface GameState {
   sfxVolume: number;
   muted: boolean;
 
+  health: number;
+  waterState: WaterState;
+  isSittingAtFire: boolean;
+  burnFlash: number;
+
   quests: QuestStep[];
+  inventory: InventoryItem[];
+  openedChests: string[];
+  doorsOpen: Record<string, boolean>;
+
   activeDocumentId: string | null;
   activeDialogueId: string | null;
   interactPrompt: InteractPrompt | null;
   showGallery: boolean;
   showSettings: boolean;
   showMap: boolean;
+  showInventory: boolean;
   showControls: boolean;
 
   secretRoomOpen: boolean;
@@ -77,7 +92,6 @@ interface GameState {
   teleportRequest: TeleportRequest | null;
   introCutsceneActive: boolean;
   titleSlideIndex: number;
-
   fpsEstimate: number;
 
   // Actions
@@ -95,12 +109,21 @@ interface GameState {
   setVolume: (channel: 'music' | 'ambience' | 'sfx', value: number) => void;
   toggleMute: () => void;
 
+  setWaterState: (ws: WaterState) => void;
+  setSittingAtFire: (sitting: boolean) => void;
+  damageHealth: (amount: number) => void;
+  healHealth: (amount: number) => void;
+  addItem: (item: InventoryItem) => void;
+  openChest: (chestId: string, reward: InventoryItem) => void;
+  toggleDoor: (doorId: string) => boolean;
+
   openDocument: (docId: string | null) => void;
   openDialogue: (nodeId: string | null) => void;
   setInteractPrompt: (prompt: InteractPrompt | null) => void;
   toggleGallery: (show?: boolean) => void;
   toggleSettings: (show?: boolean) => void;
   toggleMap: (show?: boolean) => void;
+  toggleInventory: (show?: boolean) => void;
   toggleControls: (show?: boolean) => void;
   setIntroCutsceneActive: (active: boolean) => void;
   setTitleSlideIndex: (index: number) => void;
@@ -115,10 +138,28 @@ interface GameState {
   dismissToast: () => void;
   teleportTo: (x: number, z: number, yaw: number, zone?: ZoneId, y?: number) => void;
   clearTeleport: () => void;
+  saveGame: (px?: number, py?: number, pz?: number, yaw?: number) => void;
+  loadGame: () => boolean;
   resetGame: () => void;
 }
 
 const RUNE_ORDER = ['dawn', 'ash', 'hearth'];
+
+const STARTING_INVENTORY: InventoryItem[] = [
+  {
+    id: 'opening_letter',
+    name: 'Sealed Letter from Father',
+    kind: 'letter',
+    description: 'Thomas Mercer’s last letter, bearing the cracked raven wax seal.',
+    docId: 'opening_letter',
+  },
+  {
+    id: 'brass_compass',
+    name: 'Weathered Brass Compass',
+    kind: 'keepsake',
+    description: 'A traveller’s compass pointing steadily toward the northern ridge.',
+  },
+];
 
 export const useGameStore = create<GameState>((set, get) => ({
   phase: 'title',
@@ -130,7 +171,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   quality: 'MEDIUM',
   renderScale: QUALITY_PROFILES.MEDIUM.defaultRenderScale,
   exposure: 1.02,
-  cameraDistance: 5.6,
+  cameraDistance: 5.4,
   showBackdropVistas: true,
 
   musicVolume: 0.34,
@@ -138,13 +179,23 @@ export const useGameStore = create<GameState>((set, get) => ({
   sfxVolume: 0.65,
   muted: false,
 
+  health: 100,
+  waterState: 'dry',
+  isSittingAtFire: false,
+  burnFlash: 0,
+
   quests: INITIAL_QUESTS.map((q) => ({ ...q })),
+  inventory: STARTING_INVENTORY.map((it) => ({ ...it })),
+  openedChests: [],
+  doorsOpen: { tavern_door: false, house_door: false },
+
   activeDocumentId: null,
   activeDialogueId: null,
   interactPrompt: null,
   showGallery: false,
   showSettings: false,
   showMap: false,
+  showInventory: false,
   showControls: false,
 
   secretRoomOpen: false,
@@ -167,6 +218,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       showSettings: false,
       showGallery: false,
       showMap: false,
+      showInventory: false,
       introCutsceneActive: withCutscene,
       zoneBannerNonce: get().zoneBannerNonce + 1,
     }),
@@ -198,7 +250,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   setRenderScale: (renderScale) => set({ renderScale: Math.max(0.6, Math.min(1.5, renderScale)) }),
   setExposure: (exposure) => set({ exposure: Math.max(0.6, Math.min(1.6, exposure)) }),
   setCameraDistance: (cameraDistance) =>
-    set({ cameraDistance: Math.max(3.2, Math.min(10.5, cameraDistance)) }),
+    set({ cameraDistance: Math.max(3.0, Math.min(10.5, cameraDistance)) }),
   setShowBackdropVistas: (showBackdropVistas) => set({ showBackdropVistas }),
 
   setVolume: (channel, value) => {
@@ -210,6 +262,52 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   toggleMute: () => set({ muted: !get().muted }),
 
+  setWaterState: (ws) => {
+    if (get().waterState === ws) return;
+    set({ waterState: ws });
+  },
+
+  setSittingAtFire: (sitting) => {
+    set({ isSittingAtFire: sitting });
+    if (sitting) {
+      get().healHealth(20);
+      get().pushToast('Resting by the Fire', 'Warm embers ease the chill of the road. Press W or E to rise.');
+    }
+  },
+
+  damageHealth: (amount) =>
+    set((s) => ({
+      health: Math.max(15, s.health - amount),
+      burnFlash: s.burnFlash + 1,
+    })),
+
+  healHealth: (amount) =>
+    set((s) => ({ health: Math.min(100, s.health + amount) })),
+
+  addItem: (item) =>
+    set((s) =>
+      s.inventory.some((x) => x.id === item.id)
+        ? s
+        : { inventory: [...s.inventory, item] }
+    ),
+
+  openChest: (chestId, reward) => {
+    if (get().openedChests.includes(chestId)) return;
+    set((s) => ({
+      openedChests: [...s.openedChests, chestId],
+      inventory: s.inventory.some((x) => x.id === reward.id)
+        ? s.inventory
+        : [...s.inventory, reward],
+    }));
+    get().pushToast(`Found: ${reward.name}`, reward.description);
+  },
+
+  toggleDoor: (doorId) => {
+    const next = !get().doorsOpen[doorId];
+    set((s) => ({ doorsOpen: { ...s.doorsOpen, [doorId]: next } }));
+    return next;
+  },
+
   openDocument: (docId) => {
     set({ activeDocumentId: docId });
     if (docId === 'opening_letter' && !get().letterRead) {
@@ -219,6 +317,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     if (docId === 'fathers_journal') {
       get().completeQuest('inspect_house');
+      get().addItem({
+        id: 'fathers_journal',
+        name: 'Hidden Ledger of the Three Stones',
+        kind: 'letter',
+        description: 'Reveals the pilgrim order: Dawn (ᛟ) → Ash (ᚦ) → Hearth (ᚱ).',
+        docId: 'fathers_journal',
+      });
       get().pushToast('Clue Discovered', 'Rune Order: Dawn (ᛟ) → Ash (ᚦ) → Hearth (ᚱ)');
     }
   },
@@ -236,9 +341,34 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ interactPrompt: prompt });
   },
 
-  toggleGallery: (show) => set({ showGallery: show ?? !get().showGallery, showSettings: false, showMap: false }),
-  toggleSettings: (show) => set({ showSettings: show ?? !get().showSettings, showGallery: false, showMap: false }),
-  toggleMap: (show) => set({ showMap: show ?? !get().showMap, showGallery: false, showSettings: false }),
+  toggleGallery: (show) =>
+    set({
+      showGallery: show ?? !get().showGallery,
+      showSettings: false,
+      showMap: false,
+      showInventory: false,
+    }),
+  toggleSettings: (show) =>
+    set({
+      showSettings: show ?? !get().showSettings,
+      showGallery: false,
+      showMap: false,
+      showInventory: false,
+    }),
+  toggleMap: (show) =>
+    set({
+      showMap: show ?? !get().showMap,
+      showGallery: false,
+      showSettings: false,
+      showInventory: false,
+    }),
+  toggleInventory: (show) =>
+    set({
+      showInventory: show ?? !get().showInventory,
+      showGallery: false,
+      showSettings: false,
+      showMap: false,
+    }),
   toggleControls: (show) => set({ showControls: show ?? !get().showControls }),
   setIntroCutsceneActive: (active) => set({ introCutsceneActive: active }),
   setTitleSlideIndex: (index) => set({ titleSlideIndex: index }),
@@ -248,9 +378,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const quests = get().quests;
     const found = quests.find((q) => q.id === questId);
     if (!found || found.done) return;
-    set({
-      quests: quests.map((q) => (q.id === questId ? { ...q, done: true } : q)),
-    });
+    set({ quests: quests.map((q) => (q.id === questId ? { ...q, done: true } : q)) });
   },
 
   markBridgeCrossed: () => {
@@ -294,6 +422,12 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (get().relicClaimed) return;
     set({ relicClaimed: true });
     get().completeQuest('claim_relic');
+    get().addItem({
+      id: 'lantern_of_dawn',
+      name: 'Lantern of Dawn',
+      kind: 'relic',
+      description: 'An ancient heirloom radiating calm golden warmth.',
+    });
     get().pushToast('The Last Journey Complete', 'You recovered the Lantern of Dawn. Feel free to keep exploring.');
   },
 
@@ -309,10 +443,74 @@ export const useGameStore = create<GameState>((set, get) => ({
       teleportRequest: { x, z, y, yaw, zone, nonce: Date.now() },
       introCutsceneActive: false,
       showMap: false,
+      showInventory: false,
       activeDialogueId: null,
+      isSittingAtFire: false,
     }),
 
   clearTeleport: () => set({ teleportRequest: null }),
+
+  saveGame: (px, py, pz, yaw) => {
+    try {
+      const s = get();
+      const payload = {
+        currentZone: s.currentZone,
+        lightingPreset: s.lightingPreset,
+        weather: s.weather,
+        health: s.health,
+        quests: s.quests,
+        inventory: s.inventory,
+        openedChests: s.openedChests,
+        doorsOpen: s.doorsOpen,
+        secretRoomOpen: s.secretRoomOpen,
+        activatedRunes: s.activatedRunes,
+        ruinsChamberOpen: s.ruinsChamberOpen,
+        relicClaimed: s.relicClaimed,
+        letterRead: s.letterRead,
+        hasCrossedBridge: s.hasCrossedBridge,
+        pos: px !== undefined && pz !== undefined ? { x: px, y: py ?? 0, z: pz, yaw: yaw ?? 0 } : null,
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+      s.pushToast('Journey Saved', 'Your progress in Ravenbrook Valley has been recorded.');
+    } catch {
+      get().pushToast('Save Failed', 'Local storage is unavailable.');
+    }
+  },
+
+  loadGame: () => {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      set({
+        phase: 'playing',
+        currentZone: d.currentZone ?? 'mountain_road',
+        lightingPreset: d.lightingPreset ?? 'MORNING',
+        weather: d.weather ?? 'mist',
+        health: d.health ?? 100,
+        quests: Array.isArray(d.quests) ? d.quests : INITIAL_QUESTS.map((q) => ({ ...q })),
+        inventory: Array.isArray(d.inventory) ? d.inventory : STARTING_INVENTORY.map((x) => ({ ...x })),
+        openedChests: d.openedChests ?? [],
+        doorsOpen: d.doorsOpen ?? { tavern_door: false, house_door: false },
+        secretRoomOpen: Boolean(d.secretRoomOpen),
+        activatedRunes: d.activatedRunes ?? [],
+        ruinsChamberOpen: Boolean(d.ruinsChamberOpen),
+        relicClaimed: Boolean(d.relicClaimed),
+        letterRead: Boolean(d.letterRead),
+        hasCrossedBridge: Boolean(d.hasCrossedBridge),
+        showSettings: false,
+        showMap: false,
+        showInventory: false,
+        teleportRequest: d.pos
+          ? { x: d.pos.x, y: d.pos.y, z: d.pos.z, yaw: d.pos.yaw, zone: d.currentZone, nonce: Date.now() }
+          : null,
+      });
+      get().pushToast('Journey Restored', 'Welcome back to Ravenbrook Valley.');
+      return true;
+    } catch {
+      return false;
+    }
+  },
 
   resetGame: () =>
     set({
@@ -321,7 +519,13 @@ export const useGameStore = create<GameState>((set, get) => ({
       lightingPreset: 'MORNING',
       autoLightingByZone: true,
       weather: 'mist',
+      health: 100,
+      waterState: 'dry',
+      isSittingAtFire: false,
       quests: INITIAL_QUESTS.map((q) => ({ ...q })),
+      inventory: STARTING_INVENTORY.map((x) => ({ ...x })),
+      openedChests: [],
+      doorsOpen: { tavern_door: false, house_door: false },
       secretRoomOpen: false,
       activatedRunes: [],
       ruinsChamberOpen: false,

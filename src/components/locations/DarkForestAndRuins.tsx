@@ -6,7 +6,8 @@ import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { GLTFProp } from '../../systems/ModelAssets';
 import { createRuneCanvasTexture, createSoftGlowTexture, getTiledTextureSet } from '../../systems/TextureLibrary';
-import { interactableRegistry } from '../../utils/playerState';
+import { registerBoxCollider, registerCircleCollider, removeCollidersByPrefix, setColliderEnabled } from '../../utils/collisionWorld';
+import { interactableRegistry, playerRuntime } from '../../utils/playerState';
 import { Campfire, LanternPost } from './BuildingKit';
 
 function RuinTorch({ position }: { position: [number, number, number] }) {
@@ -56,7 +57,56 @@ export function DarkForestAndRuins() {
   const relicRef = useRef<THREE.Group>(null);
   const mistGroupRef = useRef<THREE.Group>(null);
 
+  const setSittingAtFire = useGameStore((s) => s.setSittingAtFire);
+  const isSittingAtFire = useGameStore((s) => s.isSittingAtFire);
+
   useEffect(() => {
+    removeCollidersByPrefix('df_');
+    // Solid colliders for forest arch, ruins columns, pillars, standing stone, vault walls & sliding gate
+    registerBoxCollider('df_arch_l', LANDMARKS.forestArch.x - 4.2, LANDMARKS.forestArch.z, 1.35, 1.25, 0.14, -10, 14, null, 'wall');
+    registerBoxCollider('df_arch_r', LANDMARKS.forestArch.x + 4.2, LANDMARKS.forestArch.z, 1.35, 1.25, 0.14, -10, 14, null, 'wall');
+    registerBoxCollider('df_runestone', LANDMARKS.runeStone.x, LANDMARKS.runeStone.z, 0.9, 0.42, 0.35, -10, 12, null, 'rock');
+    RUNE_PILLARS.forEach((p) => registerCircleCollider(`df_pillar_${p.id}`, p.x, p.z, 0.95, -10, 12, null, 'pillar'));
+    [
+      [-10.5, -86],
+      [-11.2, -93],
+      [10.2, -85],
+      [11.4, -93.5],
+      [-7.6, -98.5],
+      [7.6, -98.5],
+    ].forEach(([cx, cz], i) => registerCircleCollider(`df_col_${i}`, cx, cz, 0.85, -10, 14, null, 'pillar'));
+    registerBoxCollider('df_vault_l', -5.2, -102, 2.4, 2.6, 0, -10, 18, null, 'wall');
+    registerBoxCollider('df_vault_r', 5.2, -102, 2.4, 2.6, 0, -10, 18, null, 'wall');
+    registerBoxCollider('df_vault_back', 0, -105.7, 4.4, 0.6, 0, -10, 18, null, 'wall');
+    registerBoxCollider('df_vault_gate', 0, -99.9, 2.8, 0.45, 0, -10, 12, null, 'door');
+    setColliderEnabled('df_vault_gate', !ruinsChamberOpen);
+
+    // Campfire Sit & Rest interaction!
+    const campYLocal = getTerrainHeight(LANDMARKS.campsite.x, LANDMARKS.campsite.z);
+    interactableRegistry.set('campfire_rest', {
+      id: 'campfire_rest',
+      label: isSittingAtFire ? 'Stand Up from Campfire' : 'Sit & Rest by the Campfire',
+      hint: 'E',
+      x: LANDMARKS.campsite.x,
+      y: campYLocal,
+      z: LANDMARKS.campsite.z,
+      radius: 3.8,
+      outdoorOnly: true,
+      onInteract: () => {
+        const next = !useGameStore.getState().isSittingAtFire;
+        playerRuntime.isSitting = next;
+        setSittingAtFire(next);
+        if (next) {
+          audioManager.playSfx('chime', 0.4);
+          // Seat Elias facing gently toward the warm glowing flames
+          playerRuntime.yaw = Math.atan2(
+            LANDMARKS.campsite.x - playerRuntime.x,
+            LANDMARKS.campsite.z - playerRuntime.z
+          );
+        }
+      },
+    });
+
     // Register the three interactive rune pillars
     RUNE_PILLARS.forEach((p) => {
       const py = getTerrainHeight(p.x, p.z);
@@ -94,12 +144,14 @@ export function DarkForestAndRuins() {
     });
 
     return () => {
+      removeCollidersByPrefix('df_');
+      interactableRegistry.delete('campfire_rest');
       RUNE_PILLARS.forEach((p) => interactableRegistry.delete(`rune_${p.id}`));
       interactableRegistry.delete('ruins_altar');
       runeStoneTex.dispose();
       mistTex.dispose();
     };
-  }, [triggerRunePillar, claimRelic, ruinsChamberOpen, relicClaimed, runeStoneTex, mistTex]);
+  }, [triggerRunePillar, claimRelic, ruinsChamberOpen, relicClaimed, isSittingAtFire, setSittingAtFire, runeStoneTex, mistTex]);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);

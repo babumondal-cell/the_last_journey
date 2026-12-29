@@ -2,6 +2,7 @@ import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { GameWorld } from './GameWorld';
 import { DialogueModal, DocumentModal } from './components/ui/DocumentAndDialogueModals';
 import { HUD } from './components/ui/HUD';
+import { InventoryModal } from './components/ui/InventoryModal';
 import { GalleryModal, MapModal, SettingsModal } from './components/ui/SettingsGalleryMapModals';
 import { TitleScreen } from './components/ui/TitleScreen';
 import { useGameStore } from './store/useGameStore';
@@ -68,6 +69,7 @@ export function App() {
       <DocumentModal />
       <DialogueModal />
       <GalleryModal />
+      <InventoryModal />
       <MapModal />
       <SettingsModal />
     </div>

@@ -11,6 +11,7 @@ import {
 import { useGameStore } from '../../store/useGameStore';
 import { GLTFProp } from '../../systems/ModelAssets';
 import { createSignTexture, getTiledTextureSet } from '../../systems/TextureLibrary';
+import { registerBoxCollider, registerCircleCollider, removeCollidersByPrefix } from '../../utils/collisionWorld';
 import { interactableRegistry } from '../../utils/playerState';
 
 export function MountainRoadAndBridge() {
@@ -20,7 +21,15 @@ export function MountainRoadAndBridge() {
   const signTex = useMemo(() => createSignTexture('RAVENBROOK', '↑ Bridge   ← Falls'), []);
 
   useEffect(() => {
+    removeCollidersByPrefix('mb_');
     const sy = getTerrainHeight(LANDMARKS.signpost.x, LANDMARKS.signpost.z);
+    // Solid colliders for signpost, roadside lamp, hero moss rock & bridge parapet walls!
+    registerCircleCollider('mb_signpost', LANDMARKS.signpost.x, LANDMARKS.signpost.z, 0.42, -10, 8, null, 'prop');
+    registerCircleCollider('mb_lamp', -18, 69, 0.38, -10, 8, null, 'prop');
+    registerCircleCollider('mb_hero_rock', -20.5, 67, 1.45, -10, 12, null, 'rock');
+    registerBoxCollider('mb_parapet_w', BRIDGE_X - BRIDGE_WIDTH / 2 + 0.1, BRIDGE_Z, 0.38, BRIDGE_LENGTH * 0.48, 0, 0, 8, null, 'bridge');
+    registerBoxCollider('mb_parapet_e', BRIDGE_X + BRIDGE_WIDTH / 2 - 0.1, BRIDGE_Z, 0.38, BRIDGE_LENGTH * 0.48, 0, 0, 8, null, 'bridge');
+
     interactableRegistry.set('road_signpost', {
       id: 'road_signpost',
       label: 'Read Road Signpost & Letter',
@@ -32,8 +41,26 @@ export function MountainRoadAndBridge() {
       outdoorOnly: true,
       onInteract: () => openDocument('opening_letter'),
     });
+
+    interactableRegistry.set('inspect_rock', {
+      id: 'inspect_rock',
+      label: 'Inspect Mossy Milestone Rock',
+      hint: 'E',
+      x: -20.5,
+      y: getTerrainHeight(-20.5, 67),
+      z: 67,
+      radius: 3.4,
+      outdoorOnly: true,
+      onInteract: () =>
+        useGameStore
+          .getState()
+          .pushToast('Old Boundary Stone', 'Faint chisel marks read: “Seven miles south to Graypine, one crossing north to Ravenbrook.”'),
+    });
+
     return () => {
+      removeCollidersByPrefix('mb_');
       interactableRegistry.delete('road_signpost');
+      interactableRegistry.delete('inspect_rock');
       signTex.dispose();
     };
   }, [openDocument, signTex]);

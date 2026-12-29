@@ -702,6 +702,30 @@
         "bytes": 2349340,
         "source": "Three.js examples Soldier.glb (re-textured diffuse for medieval ranger palette)",
         "license": "MIT License (Three.js examples)"
+      },
+      {
+        "id": "elias_traveler",
+        "category": "characters",
+        "file": "/assets/characters/elias_traveler.glb",
+        "bytes": 4599608,
+        "source": "BabylonJS/Assets mixamo/Characters/rpm.glb (re-textured to match user Elias reference portrait)",
+        "license": "CC BY 4.0"
+      },
+      {
+        "id": "elias_portrait",
+        "category": "characters",
+        "file": "/assets/characters/elias-portrait.jpg",
+        "bytes": 122674,
+        "source": "User-supplied protagonist character artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "mixamo_locomotion",
+        "category": "animations",
+        "file": "/assets/animations/mixamo_locomotion.glb",
+        "bytes": 2160468,
+        "source": "Three.js examples Soldier.glb (retargeted Idle/Walk/Run bone tracks only)",
+        "license": "MIT License"
       }
     ],
     "audio": [

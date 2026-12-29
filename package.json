@@ -1,0 +1,36 @@
+{
+  "name": "the-last-journey",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc && vite build",
+    "preview": "vite preview --port 4173"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.3",
+    "@react-three/rapier": "^2.2.0",
+    "gsap": "^3.13.0",
+    "howler": "^2.2.4",
+    "lucide-react": "^0.511.0",
+    "postprocessing": "^6.39.6",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "0.175.0",
+    "zustand": "^5.0.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/howler": "^2.2.12",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "0.175.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

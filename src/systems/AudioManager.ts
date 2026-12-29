@@ -1,0 +1,140 @@
+import { Howl, Howler } from 'howler';
+import { LANDMARKS, getRiverCenterZ, type WeatherId, type ZoneId } from '../data/worldLayout';
+
+type LoopKey = 'wind' | 'river' | 'birds' | 'fireplace' | 'rain' | 'ruins' | 'village' | 'music';
+type SfxKey = 'step_grass' | 'step_stone' | 'step_wood' | 'door' | 'parchment' | 'chime' | 'rune';
+
+class AudioManagerImpl {
+  private loops: Partial<Record<LoopKey, Howl>> = {};
+  private sfx: Partial<Record<SfxKey, Howl>> = {};
+  private initialized = false;
+  private musicVol = 0.34;
+  private ambVol = 0.58;
+  private sfxVol = 0.65;
+  private muted = false;
+  private lastStepTime = 0;
+
+  init() {
+    if (this.initialized) return;
+    this.initialized = true;
+    const loopFiles: LoopKey[] = ['wind', 'river', 'birds', 'fireplace', 'rain', 'ruins', 'village', 'music'];
+    for (const k of loopFiles) {
+      this.loops[k] = new Howl({
+        src: [`/assets/audio/${k}.mp3`],
+        loop: true,
+        volume: 0,
+        preload: true,
+        html5: false,
+      });
+      this.loops[k]!.play();
+    }
+    const sfxFiles: SfxKey[] = ['step_grass', 'step_stone', 'step_wood', 'door', 'parchment', 'chime', 'rune'];
+    for (const k of sfxFiles) {
+      this.sfx[k] = new Howl({
+        src: [`/assets/audio/${k}.mp3`],
+        loop: false,
+        volume: this.sfxVol,
+        preload: true,
+      });
+    }
+  }
+
+  unlock() {
+    this.init();
+    if (Howler.ctx && Howler.ctx.state === 'suspended') {
+      Howler.ctx.resume().catch(() => {});
+    }
+  }
+
+  setSettings(music: number, ambience: number, sfx: number, muted: boolean) {
+    this.musicVol = music;
+    this.ambVol = ambience;
+    this.sfxVol = sfx;
+    this.muted = muted;
+    Howler.mute(muted);
+  }
+
+  updateSpatial(
+    px: number,
+    pz: number,
+    zone: ZoneId,
+    weather: WeatherId,
+    playing: boolean
+  ) {
+    if (!this.initialized || this.muted) return;
+    const amb = this.ambVol * (playing ? 1 : 0.45);
+    const mus = this.musicVol * (playing ? 1 : 0.72);
+
+    const riverDist = Math.abs(pz - getRiverCenterZ(px));
+    const riverW = zone.endsWith('interior') ? 0.04 : Math.max(0, 1 - riverDist / 38);
+    const villageDist = Math.hypot(px - LANDMARKS.villageWell.x, pz - LANDMARKS.villageWell.z);
+    const villageW = zone.endsWith('interior') ? 0.14 : Math.max(0, 1 - villageDist / 48);
+    const ruinsDist = Math.hypot(px - LANDMARKS.ruinsPlaza.x, pz - LANDMARKS.ruinsPlaza.z);
+    const ruinsW = zone === 'ancient_ruins' ? 0.85 : Math.max(0, 1 - ruinsDist / 36) * 0.7;
+    const birdsW =
+      zone === 'mountain_road' || zone === 'ravenbrook' || zone === 'dark_forest'
+        ? weather === 'rain'
+          ? 0.08
+          : zone === 'dark_forest'
+          ? 0.3
+          : 0.46
+        : 0.02;
+    const fireW =
+      zone === 'tavern_interior' || zone === 'house_interior'
+        ? 0.72
+        : Math.max(0, 1 - Math.hypot(px - LANDMARKS.campsite.x, pz - LANDMARKS.campsite.z) / 20) * 0.7;
+    const windW = zone.endsWith('interior')
+      ? 0.08
+      : zone === 'mountain_road'
+      ? 0.56
+      : zone === 'ancient_ruins'
+      ? 0.42
+      : 0.28;
+    const rainW = weather === 'rain' ? (zone.endsWith('interior') ? 0.22 : 0.65) : 0;
+
+    this.lerpVol('wind', windW * amb);
+    this.lerpVol('river', riverW * 0.82 * amb);
+    this.lerpVol('birds', birdsW * amb);
+    this.lerpVol('fireplace', fireW * amb);
+    this.lerpVol('rain', rainW * amb);
+    this.lerpVol('ruins', ruinsW * 0.65 * amb);
+    this.lerpVol('village', villageW * 0.48 * amb);
+    this.lerpVol('music', mus * (zone === 'ancient_ruins' ? 0.45 : 0.88));
+  }
+
+  private lerpVol(key: LoopKey, target: number) {
+    const h = this.loops[key];
+    if (!h) return;
+    const cur = h.volume();
+    const next = cur + (target - cur) * 0.1;
+    if (Math.abs(next - cur) > 0.002) {
+      h.volume(Math.max(0, Math.min(1, next)));
+    }
+  }
+
+  playFootstep(surface: 'grass' | 'stone' | 'wood', running: boolean) {
+    if (!this.initialized || this.muted) return;
+    const now = performance.now();
+    const interval = running ? 290 : 455;
+    if (now - this.lastStepTime < interval) return;
+    this.lastStepTime = now;
+    const key: SfxKey =
+      surface === 'stone' ? 'step_stone' : surface === 'wood' ? 'step_wood' : 'step_grass';
+    const sound = this.sfx[key];
+    if (!sound) return;
+    sound.volume(this.sfxVol * (running ? 0.55 : 0.36));
+    sound.rate(0.9 + Math.random() * 0.22);
+    sound.play();
+  }
+
+  playSfx(key: 'door' | 'parchment' | 'chime' | 'rune', volScale = 0.7) {
+    if (!this.initialized || this.muted) return;
+    const sound = this.sfx[key];
+    if (!sound) return;
+    sound.volume(this.sfxVol * volScale);
+    sound.rate(0.96 + Math.random() * 0.08);
+    sound.play();
+  }
+}
+
+export const audioManager = new AudioManagerImpl();

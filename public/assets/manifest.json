@@ -1,0 +1,847 @@
+{
+  "project": "THE LAST JOURNEY",
+  "generated": "2026-12-29",
+  "assets": {
+    "backgrounds": [
+      {
+        "id": "ancient-ruins-runes",
+        "file": "/assets/backgrounds/ancient-ruins-runes.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "dark-forest-gate",
+        "file": "/assets/backgrounds/dark-forest-gate.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "family-house-interior",
+        "file": "/assets/backgrounds/family-house-interior.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "forest-ruins-arch",
+        "file": "/assets/backgrounds/forest-ruins-arch.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "lantern-bridge",
+        "file": "/assets/backgrounds/lantern-bridge.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "mountain-fortress",
+        "file": "/assets/backgrounds/mountain-fortress.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "mountain-road",
+        "file": "/assets/backgrounds/mountain-road.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "ravenbrook-panorama",
+        "file": "/assets/backgrounds/ravenbrook-panorama.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "ravenbrook-street",
+        "file": "/assets/backgrounds/ravenbrook-street.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "stone-bridge-stream",
+        "file": "/assets/backgrounds/stone-bridge-stream.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      },
+      {
+        "id": "tavern-interior",
+        "file": "/assets/backgrounds/tavern-interior.jpg",
+        "source": "User-supplied background artwork",
+        "license": "Project-supplied"
+      }
+    ],
+    "hdris": [
+      {
+        "id": "autumn_field_puresky",
+        "file": "/assets/hdris/autumn_field_puresky_1k.hdr",
+        "bytes": 1092974,
+        "source": "Poly Haven (autumn_field_puresky)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "belfast_sunset_puresky",
+        "file": "/assets/hdris/belfast_sunset_puresky_1k.hdr",
+        "bytes": 1190247,
+        "source": "Poly Haven (belfast_sunset_puresky)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "alps_field",
+        "file": "/assets/hdris/alps_field_1k.hdr",
+        "bytes": 1614313,
+        "source": "Poly Haven (alps_field)",
+        "license": "CC0 1.0"
+      }
+    ],
+    "textures": [
+      {
+        "id": "grass_ground",
+        "source": "Poly Haven (aerial_grass_rock)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/grass_ground/albedo.jpg",
+            "bytes": 666655
+          },
+          "nor_gl": {
+            "file": "/assets/textures/grass_ground/normal.jpg",
+            "bytes": 904956
+          },
+          "arm": {
+            "file": "/assets/textures/grass_ground/arm.jpg",
+            "bytes": 216829
+          }
+        }
+      },
+      {
+        "id": "brown_mud",
+        "source": "Poly Haven (brown_mud_02)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/brown_mud/albedo.jpg",
+            "bytes": 527741
+          },
+          "nor_gl": {
+            "file": "/assets/textures/brown_mud/normal.jpg",
+            "bytes": 1397011
+          },
+          "arm": {
+            "file": "/assets/textures/brown_mud/arm.jpg",
+            "bytes": 261722
+          }
+        }
+      },
+      {
+        "id": "forest_floor",
+        "source": "Poly Haven (leaves_forest_ground)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/forest_floor/albedo.jpg",
+            "bytes": 1135712
+          },
+          "nor_gl": {
+            "file": "/assets/textures/forest_floor/normal.jpg",
+            "bytes": 1380468
+          },
+          "arm": {
+            "file": "/assets/textures/forest_floor/arm.jpg",
+            "bytes": 976450
+          }
+        }
+      },
+      {
+        "id": "mossy_cobble",
+        "source": "Poly Haven (mossy_cobblestone)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/mossy_cobble/albedo.jpg",
+            "bytes": 1089617
+          },
+          "nor_gl": {
+            "file": "/assets/textures/mossy_cobble/normal.jpg",
+            "bytes": 980112
+          },
+          "arm": {
+            "file": "/assets/textures/mossy_cobble/arm.jpg",
+            "bytes": 715595
+          }
+        }
+      },
+      {
+        "id": "mossy_stone",
+        "source": "Poly Haven (mossy_stone_wall)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/mossy_stone/albedo.jpg",
+            "bytes": 939649
+          },
+          "nor_gl": {
+            "file": "/assets/textures/mossy_stone/normal.jpg",
+            "bytes": 1282621
+          },
+          "arm": {
+            "file": "/assets/textures/mossy_stone/arm.jpg",
+            "bytes": 716865
+          }
+        }
+      },
+      {
+        "id": "old_stone",
+        "source": "Poly Haven (old_stone_wall_02)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/old_stone/albedo.jpg",
+            "bytes": 822548
+          },
+          "nor_gl": {
+            "file": "/assets/textures/old_stone/normal.jpg",
+            "bytes": 1164077
+          },
+          "arm": {
+            "file": "/assets/textures/old_stone/arm.jpg",
+            "bytes": 532329
+          }
+        }
+      },
+      {
+        "id": "oak_planks",
+        "source": "Poly Haven (oak_wood_planks)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/oak_planks/albedo.jpg",
+            "bytes": 696814
+          },
+          "nor_gl": {
+            "file": "/assets/textures/oak_planks/normal.jpg",
+            "bytes": 392213
+          },
+          "arm": {
+            "file": "/assets/textures/oak_planks/arm.jpg",
+            "bytes": 959397
+          }
+        }
+      },
+      {
+        "id": "grey_planks",
+        "source": "Poly Haven (wood_planks_grey)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/grey_planks/albedo.jpg",
+            "bytes": 228279
+          },
+          "nor_gl": {
+            "file": "/assets/textures/grey_planks/normal.jpg",
+            "bytes": 157419
+          },
+          "arm": {
+            "file": "/assets/textures/grey_planks/arm.jpg",
+            "bytes": 155198
+          }
+        }
+      },
+      {
+        "id": "thatch_roof",
+        "source": "Poly Haven (thatch_roof_angled)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/thatch_roof/albedo.jpg",
+            "bytes": 860319
+          },
+          "nor_gl": {
+            "file": "/assets/textures/thatch_roof/normal.jpg",
+            "bytes": 1278796
+          },
+          "arm": {
+            "file": "/assets/textures/thatch_roof/arm.jpg",
+            "bytes": 848888
+          }
+        }
+      },
+      {
+        "id": "slate_roof",
+        "source": "Poly Haven (roof_slates_02)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/slate_roof/albedo.jpg",
+            "bytes": 515626
+          },
+          "nor_gl": {
+            "file": "/assets/textures/slate_roof/normal.jpg",
+            "bytes": 763206
+          },
+          "arm": {
+            "file": "/assets/textures/slate_roof/arm.jpg",
+            "bytes": 224234
+          }
+        }
+      },
+      {
+        "id": "bark",
+        "source": "Poly Haven (bark_brown_02)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/bark/albedo.jpg",
+            "bytes": 659592
+          },
+          "nor_gl": {
+            "file": "/assets/textures/bark/normal.jpg",
+            "bytes": 1015623
+          },
+          "arm": {
+            "file": "/assets/textures/bark/arm.jpg",
+            "bytes": 232742
+          }
+        }
+      },
+      {
+        "id": "plaster",
+        "source": "Poly Haven (clay_plaster)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/plaster/albedo.jpg",
+            "bytes": 354209
+          },
+          "nor_gl": {
+            "file": "/assets/textures/plaster/normal.jpg",
+            "bytes": 784921
+          },
+          "arm": {
+            "file": "/assets/textures/plaster/arm.jpg",
+            "bytes": 385592
+          }
+        }
+      },
+      {
+        "id": "rock",
+        "source": "Poly Haven (rock_boulder_cracked)",
+        "license": "CC0 1.0",
+        "maps": {
+          "Diffuse": {
+            "file": "/assets/textures/rock/albedo.jpg",
+            "bytes": 998110
+          },
+          "nor_gl": {
+            "file": "/assets/textures/rock/normal.jpg",
+            "bytes": 1079683
+          },
+          "arm": {
+            "file": "/assets/textures/rock/arm.jpg",
+            "bytes": 497135
+          }
+        }
+      }
+    ],
+    "models": [
+      {
+        "id": "wine_barrel_01",
+        "category": "props",
+        "file": "/assets/props/wine_barrel_01/wine_barrel_01_1k.gltf",
+        "bytes": 924683,
+        "source": "Poly Haven (wine_barrel_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "wooden_crate_02",
+        "category": "props",
+        "file": "/assets/props/wooden_crate_02/wooden_crate_02_1k.gltf",
+        "bytes": 2236220,
+        "source": "Poly Haven (wooden_crate_02)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "wooden_lantern_01",
+        "category": "props",
+        "file": "/assets/props/wooden_lantern_01/wooden_lantern_01_1k.gltf",
+        "bytes": 3768780,
+        "source": "Poly Haven (wooden_lantern_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "lantern_chandelier_01",
+        "category": "props",
+        "file": "/assets/props/lantern_chandelier_01/lantern_chandelier_01_1k.gltf",
+        "bytes": 1480125,
+        "source": "Poly Haven (lantern_chandelier_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "dining_table",
+        "category": "props",
+        "file": "/assets/props/dining_table/dining_table_1k.gltf",
+        "bytes": 2283933,
+        "source": "Poly Haven (dining_table)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "dining_chair_02",
+        "category": "props",
+        "file": "/assets/props/dining_chair_02/dining_chair_02_1k.gltf",
+        "bytes": 921075,
+        "source": "Poly Haven (dining_chair_02)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "wooden_bookshelf_worn",
+        "category": "props",
+        "file": "/assets/props/wooden_bookshelf_worn/wooden_bookshelf_worn_1k.gltf",
+        "bytes": 2777194,
+        "source": "Poly Haven (wooden_bookshelf_worn)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "book_encyclopedia_set_01",
+        "category": "props",
+        "file": "/assets/props/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf",
+        "bytes": 3261046,
+        "source": "Poly Haven (book_encyclopedia_set_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "fern_02",
+        "category": "vegetation",
+        "file": "/assets/vegetation/fern_02/fern_02_1k.gltf",
+        "bytes": 1146361,
+        "source": "Poly Haven (fern_02)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "wild_rooibos_bush",
+        "category": "vegetation",
+        "file": "/assets/vegetation/wild_rooibos_bush/wild_rooibos_bush_1k.gltf",
+        "bytes": 2464496,
+        "source": "Poly Haven (wild_rooibos_bush)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "elias_ranger",
+        "category": "characters",
+        "file": "/assets/characters/elias_ranger.glb",
+        "bytes": 287268,
+        "source": "Quaternius RPG Characters via codelove.in (ranger.glb)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "elder_rowan_cleric",
+        "category": "characters",
+        "file": "/assets/characters/elder_rowan_cleric.glb",
+        "bytes": 346676,
+        "source": "Quaternius RPG Characters via codelove.in (cleric.glb)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "npc_monk",
+        "category": "characters",
+        "file": "/assets/characters/npc_monk.glb",
+        "bytes": 289936,
+        "source": "Quaternius RPG Characters via codelove.in (monk.glb)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "npc_warrior",
+        "category": "characters",
+        "file": "/assets/characters/npc_warrior.glb",
+        "bytes": 311484,
+        "source": "Quaternius RPG Characters via codelove.in (warrior.glb)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_inn",
+        "category": "buildings",
+        "file": "/assets/buildings/inn.glb",
+        "bytes": 113772,
+        "source": "Quaternius Medieval Village (inn)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_house-1",
+        "category": "buildings",
+        "file": "/assets/buildings/house-1.glb",
+        "bytes": 101208,
+        "source": "Quaternius Medieval Village (house-1)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_house-2",
+        "category": "buildings",
+        "file": "/assets/buildings/house-2.glb",
+        "bytes": 123980,
+        "source": "Quaternius Medieval Village (house-2)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_house-3",
+        "category": "buildings",
+        "file": "/assets/buildings/house-3.glb",
+        "bytes": 81872,
+        "source": "Quaternius Medieval Village (house-3)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_house-4",
+        "category": "buildings",
+        "file": "/assets/buildings/house-4.glb",
+        "bytes": 51764,
+        "source": "Quaternius Medieval Village (house-4)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_blacksmith",
+        "category": "buildings",
+        "file": "/assets/buildings/blacksmith.glb",
+        "bytes": 119940,
+        "source": "Quaternius Medieval Village (blacksmith)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_bell-tower",
+        "category": "buildings",
+        "file": "/assets/buildings/bell-tower.glb",
+        "bytes": 164876,
+        "source": "Quaternius Medieval Village (bell-tower)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_mill",
+        "category": "buildings",
+        "file": "/assets/buildings/mill.glb",
+        "bytes": 139384,
+        "source": "Quaternius Medieval Village (mill)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_well",
+        "category": "buildings",
+        "file": "/assets/buildings/well.glb",
+        "bytes": 33056,
+        "source": "Quaternius Medieval Village (well)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_cart",
+        "category": "buildings",
+        "file": "/assets/buildings/cart.glb",
+        "bytes": 37436,
+        "source": "Quaternius Medieval Village (cart)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_market-stand-1",
+        "category": "buildings",
+        "file": "/assets/buildings/market-stand-1.glb",
+        "bytes": 29552,
+        "source": "Quaternius Medieval Village (market-stand-1)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_market-stand-2",
+        "category": "buildings",
+        "file": "/assets/buildings/market-stand-2.glb",
+        "bytes": 22172,
+        "source": "Quaternius Medieval Village (market-stand-2)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "medieval_stable",
+        "category": "buildings",
+        "file": "/assets/buildings/stable.glb",
+        "bytes": 108600,
+        "source": "Quaternius Medieval Village (stable)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "rock_moss_set_01",
+        "category": "vegetation",
+        "file": "/assets/vegetation/rock_moss_set_01/rock_moss_set_01_1k.gltf",
+        "bytes": 1937065,
+        "source": "Poly Haven (rock_moss_set_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "rock_moss_set_02",
+        "category": "vegetation",
+        "file": "/assets/vegetation/rock_moss_set_02/rock_moss_set_02_1k.gltf",
+        "bytes": 1942240,
+        "source": "Poly Haven (rock_moss_set_02)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "grass_medium_01",
+        "category": "vegetation",
+        "file": "/assets/vegetation/grass_medium_01/grass_medium_01_1k.gltf",
+        "bytes": 3065099,
+        "source": "Poly Haven (grass_medium_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "grass_medium_02",
+        "category": "vegetation",
+        "file": "/assets/vegetation/grass_medium_02/grass_medium_02_1k.gltf",
+        "bytes": 801474,
+        "source": "Poly Haven (grass_medium_02)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "shrub_02",
+        "category": "vegetation",
+        "file": "/assets/vegetation/shrub_02/shrub_02_1k.gltf",
+        "bytes": 1966425,
+        "source": "Poly Haven (shrub_02)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "shrub_03",
+        "category": "vegetation",
+        "file": "/assets/vegetation/shrub_03/shrub_03_1k.gltf",
+        "bytes": 1628793,
+        "source": "Poly Haven (shrub_03)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "shrub_sorrel_01",
+        "category": "vegetation",
+        "file": "/assets/vegetation/shrub_sorrel_01/shrub_sorrel_01_1k.gltf",
+        "bytes": 1186333,
+        "source": "Poly Haven (shrub_sorrel_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "nettle_plant",
+        "category": "vegetation",
+        "file": "/assets/vegetation/nettle_plant/nettle_plant_1k.gltf",
+        "bytes": 2477565,
+        "source": "Poly Haven (nettle_plant)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "flower_empodium",
+        "category": "vegetation",
+        "file": "/assets/vegetation/flower_empodium/flower_empodium_1k.gltf",
+        "bytes": 898227,
+        "source": "Poly Haven (flower_empodium)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "tree_stump_01",
+        "category": "vegetation",
+        "file": "/assets/vegetation/tree_stump_01/tree_stump_01_1k.gltf",
+        "bytes": 3939674,
+        "source": "Poly Haven (tree_stump_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "dead_tree_trunk",
+        "category": "vegetation",
+        "file": "/assets/vegetation/dead_tree_trunk/dead_tree_trunk_1k.gltf",
+        "bytes": 4787539,
+        "source": "Poly Haven (dead_tree_trunk)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "dry_branches_medium_01",
+        "category": "vegetation",
+        "file": "/assets/vegetation/dry_branches_medium_01/dry_branches_medium_01_1k.gltf",
+        "bytes": 3251642,
+        "source": "Poly Haven (dry_branches_medium_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "street_lamp_01",
+        "category": "props",
+        "file": "/assets/props/street_lamp_01/street_lamp_01_1k.gltf",
+        "bytes": 2166163,
+        "source": "Poly Haven (street_lamp_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "stone_fire_pit",
+        "category": "props",
+        "file": "/assets/props/stone_fire_pit/stone_fire_pit_1k.gltf",
+        "bytes": 2535945,
+        "source": "Poly Haven (stone_fire_pit)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "wooden_bucket_01",
+        "category": "props",
+        "file": "/assets/props/wooden_bucket_01/wooden_bucket_01_1k.gltf",
+        "bytes": 2331642,
+        "source": "Poly Haven (wooden_bucket_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "jug_01",
+        "category": "props",
+        "file": "/assets/props/jug_01/jug_01_1k.gltf",
+        "bytes": 1227735,
+        "source": "Poly Haven (jug_01)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "large_castle_door",
+        "category": "props",
+        "file": "/assets/props/large_castle_door/large_castle_door_1k.gltf",
+        "bytes": 3271006,
+        "source": "Poly Haven (large_castle_door)",
+        "license": "CC0 1.0"
+      },
+      {
+        "id": "elias_human",
+        "category": "characters",
+        "file": "/assets/characters/elias_human.glb",
+        "bytes": 2349340,
+        "source": "Three.js examples Soldier.glb (re-textured diffuse for medieval ranger palette)",
+        "license": "MIT License (Three.js examples)"
+      }
+    ],
+    "audio": [
+      {
+        "id": "birds",
+        "file": "/assets/audio/birds.mp3",
+        "bytes": 96801,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "chime",
+        "file": "/assets/audio/chime.mp3",
+        "bytes": 13627,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "door",
+        "file": "/assets/audio/door.mp3",
+        "bytes": 7985,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "fireplace",
+        "file": "/assets/audio/fireplace.mp3",
+        "bytes": 64827,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "music",
+        "file": "/assets/audio/music.mp3",
+        "bytes": 128775,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "parchment",
+        "file": "/assets/audio/parchment.mp3",
+        "bytes": 4432,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "rain",
+        "file": "/assets/audio/rain.mp3",
+        "bytes": 64827,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "river",
+        "file": "/assets/audio/river.mp3",
+        "bytes": 64827,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "ruins",
+        "file": "/assets/audio/ruins.mp3",
+        "bytes": 96801,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "rune",
+        "file": "/assets/audio/rune.mp3",
+        "bytes": 10284,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "step_grass",
+        "file": "/assets/audio/step_grass.mp3",
+        "bytes": 2133,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "step_stone",
+        "file": "/assets/audio/step_stone.mp3",
+        "bytes": 2133,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "step_wood",
+        "file": "/assets/audio/step_wood.mp3",
+        "bytes": 2133,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "village",
+        "file": "/assets/audio/village.mp3",
+        "bytes": 96801,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "wind",
+        "file": "/assets/audio/wind.mp3",
+        "bytes": 72768,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      }
+    ],
+    "foliage_textures": [
+      {
+        "id": "oak_branch_a",
+        "file": "/assets/textures/foliage/oak_branch_a.png",
+        "source": "BabylonJS/Assets Broadleaf_Desktop_Atlas.png",
+        "license": "CC BY 4.0"
+      },
+      {
+        "id": "oak_branch_b",
+        "file": "/assets/textures/foliage/oak_branch_b.png",
+        "source": "BabylonJS/Assets Broadleaf_Desktop_Atlas.png",
+        "license": "CC BY 4.0"
+      },
+      {
+        "id": "tree_bark",
+        "file": "/assets/textures/foliage/tree_bark.jpg",
+        "source": "BabylonJS/Assets BroadleafBark.jpg",
+        "license": "CC BY 4.0"
+      },
+      {
+        "id": "spruce_bough_a",
+        "file": "/assets/textures/foliage/spruce_bough_a.png",
+        "source": "Original procedural high-detail needle card",
+        "license": "Project-owned"
+      },
+      {
+        "id": "spruce_bough_b",
+        "file": "/assets/textures/foliage/spruce_bough_b.png",
+        "source": "Original procedural high-detail needle card",
+        "license": "Project-owned"
+      }
+    ]
+  }
+}

@@ -22,6 +22,7 @@ import {
   resolveCameraCollision,
   resolvePlayerCollisions,
 } from '../../utils/collisionWorld';
+import { consumeMobileCameraDelta, mobileInput } from '../../utils/mobileInput';
 import { interactableRegistry, playerRuntime, type PlayerAnimState } from '../../utils/playerState';
 import { EliasTraveler } from './HumanoidRig';
 
@@ -98,7 +99,7 @@ export function PlayerController() {
   const forwardRef = useRef(new THREE.Vector3());
   const rightRef = useRef(new THREE.Vector3());
   const moveDirRef = useRef(new THREE.Vector3());
-  const fpsAccumRef = useRef({ frames: 0, time: 0 });
+  const fpsAccumRef = useRef({ frames: 0, time: 0, lowStreak: 0, cooldown: 0 });
   const audioTimerRef = useRef(0);
   const zoneCheckRef = useRef(0);
   const waterStepRef = useRef(0);
@@ -335,15 +336,41 @@ export function PlayerController() {
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
 
-    // Lightweight perf monitor (FPS + real WebGL draw calls + triangles)
+    // Lightweight perf monitor + conservative adaptive quality watchdog (steps down only after sustained low FPS)
     fpsAccumRef.current.frames += 1;
     fpsAccumRef.current.time += rawDelta;
-    if (fpsAccumRef.current.time >= 0.75) {
-      setFpsEstimate(Math.round(fpsAccumRef.current.frames / fpsAccumRef.current.time));
+    if (fpsAccumRef.current.cooldown > 0) fpsAccumRef.current.cooldown -= rawDelta;
+    if (fpsAccumRef.current.time >= 0.8) {
+      const fps = Math.round(fpsAccumRef.current.frames / fpsAccumRef.current.time);
+      setFpsEstimate(fps);
       playerRuntime.drawCalls = gl.info.render.calls;
       playerRuntime.triangles = gl.info.render.triangles;
+      const st = useGameStore.getState();
+      if (st.phase === 'playing' && st.adaptiveQuality && fpsAccumRef.current.cooldown <= 0) {
+        if (fps < 18 && st.quality !== 'LOW') {
+          fpsAccumRef.current.lowStreak += 1;
+          if (fpsAccumRef.current.lowStreak >= 12) {
+            const nextQ = st.quality === 'HIGH' ? 'MEDIUM' : 'LOW';
+            st.setQuality(nextQ);
+            st.pushToast('Graphics Adjusted', `Switched to ${nextQ} quality for smoother playback.`);
+            fpsAccumRef.current.lowStreak = 0;
+            fpsAccumRef.current.cooldown = 18;
+          }
+        } else {
+          fpsAccumRef.current.lowStreak = Math.max(0, fpsAccumRef.current.lowStreak - 1);
+        }
+      }
       fpsAccumRef.current.frames = 0;
       fpsAccumRef.current.time = 0;
+    }
+
+    // Apply multi-touch right-side camera drag smoothly alongside mouse orbit
+    if (phase === 'playing' && !uiBlocked) {
+      const { dx, dy } = consumeMobileCameraDelta();
+      if (dx !== 0 || dy !== 0) {
+        playerRuntime.camYaw -= dx * 0.006;
+        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + dy * 0.0046, -0.2, 0.98);
+      }
     }
 
     if (phase === 'title') {
@@ -360,19 +387,28 @@ export function PlayerController() {
     const k = keysRef.current;
     let inZ = 0;
     let inX = 0;
+    let analogMag = 1;
     if (!uiBlocked && !introCutsceneActive) {
       if (k.KeyW || k.ArrowUp) inZ += 1;
       if (k.KeyS || k.ArrowDown) inZ -= 1;
       if (k.KeyD || k.ArrowRight) inX += 1;
       if (k.KeyA || k.ArrowLeft) inX -= 1;
+
+      // Seamless multi-touch virtual joystick analog input
+      if (mobileInput.magnitude > 0.01) {
+        inX += mobileInput.moveX;
+        inZ += mobileInput.moveY;
+        analogMag = Math.max(0.28, mobileInput.magnitude);
+      }
     }
-    const wantRun = Boolean(k.ShiftLeft || k.ShiftRight);
-    const hasInput = inX !== 0 || inZ !== 0;
+    const wantRun = Boolean(k.ShiftLeft || k.ShiftRight || mobileInput.runHeld || mobileInput.runLatched);
+    const hasInput = Math.hypot(inX, inZ) > 0.05;
 
     // Stand up smoothly if player presses movement while resting at a campfire
-    if (isSittingAtFire && (hasInput || k.Space)) {
+    if (isSittingAtFire && (hasInput || k.Space || mobileInput.jumpPressed)) {
       setSittingAtFire(false);
       playerRuntime.isSitting = false;
+      mobileInput.jumpPressed = false;
     }
 
     // Water volume detection
@@ -399,7 +435,7 @@ export function PlayerController() {
       ? RUN_SPEED
       : WALK_SPEED;
 
-    const targetSpeed = hasInput && !isSittingAtFire ? maxSpd : 0;
+    const targetSpeed = hasInput && !isSittingAtFire ? maxSpd * analogMag : 0;
     const accelRate = isSwimming ? 5.2 : hasInput ? 10.5 : 12.5;
     playerRuntime.speed = THREE.MathUtils.lerp(playerRuntime.speed, targetSpeed, 1 - Math.exp(-dt * accelRate));
     playerRuntime.isRunning = !isSwimming && depth < 0.22 && wantRun && playerRuntime.speed > 6.2;
@@ -467,8 +503,8 @@ export function PlayerController() {
     if (isSwimming) {
       playerRuntime.grounded = false;
       const surfaceTargetY = WATER_LEVEL - 1.18; // Floats chest/head naturally at waterline!
-      const diving = Boolean(k.ControlLeft || k.ControlRight);
-      const surfacing = Boolean(k.Space);
+      const diving = Boolean(k.ControlLeft || k.ControlRight || mobileInput.diveHeld);
+      const surfacing = Boolean(k.Space || mobileInput.surfaceHeld);
       playerRuntime.isDiving = diving;
 
       if (diving) {
@@ -489,10 +525,11 @@ export function PlayerController() {
       }
     } else {
       playerRuntime.isDiving = false;
-      if (!uiBlocked && !introCutsceneActive && !isSittingAtFire && k.Space && playerRuntime.grounded) {
+      if (!uiBlocked && !introCutsceneActive && !isSittingAtFire && (k.Space || mobileInput.jumpPressed) && playerRuntime.grounded) {
         playerRuntime.verticalVel = JUMP_VEL;
         playerRuntime.grounded = false;
       }
+      mobileInput.jumpPressed = false;
       playerRuntime.verticalVel += GRAVITY * dt;
       playerRuntime.y += playerRuntime.verticalVel * dt;
       if (playerRuntime.y <= groundY) {

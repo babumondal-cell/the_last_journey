@@ -8,7 +8,11 @@ import {
   type WeatherId,
   type ZoneId,
 } from '../data/worldLayout';
+import { detectDeviceCapabilities } from '../utils/deviceCapabilities';
 import type { WaterState } from '../utils/playerState';
+
+const DEVICE_CAPS = detectDeviceCapabilities();
+const SAVE_VERSION = 2;
 
 export type GamePhase = 'title' | 'playing' | 'paused';
 
@@ -51,6 +55,12 @@ interface GameState {
   autoLightingByZone: boolean;
   weather: WeatherId;
   quality: QualityId;
+  recommendedQuality: QualityId;
+  qualityReason: string;
+  adaptiveQuality: boolean;
+  isTouchDevice: boolean;
+  touchControlsMode: 'auto' | 'on' | 'off';
+  touchSensitivity: number;
   renderScale: number;
   exposure: number;
   cameraDistance: number;
@@ -102,6 +112,9 @@ interface GameState {
   setAutoLightingByZone: (auto: boolean) => void;
   setWeather: (weather: WeatherId) => void;
   setQuality: (quality: QualityId) => void;
+  setAdaptiveQuality: (enabled: boolean) => void;
+  setTouchControlsMode: (mode: 'auto' | 'on' | 'off') => void;
+  setTouchSensitivity: (val: number) => void;
   setRenderScale: (scale: number) => void;
   setExposure: (exposure: number) => void;
   setCameraDistance: (dist: number) => void;
@@ -168,8 +181,14 @@ export const useGameStore = create<GameState>((set, get) => ({
   lightingPreset: 'MORNING',
   autoLightingByZone: true,
   weather: 'mist',
-  quality: 'MEDIUM',
-  renderScale: QUALITY_PROFILES.MEDIUM.defaultRenderScale,
+  quality: DEVICE_CAPS.recommendedQuality,
+  recommendedQuality: DEVICE_CAPS.recommendedQuality,
+  qualityReason: DEVICE_CAPS.reason,
+  adaptiveQuality: true,
+  isTouchDevice: DEVICE_CAPS.isTouchDevice,
+  touchControlsMode: 'auto',
+  touchSensitivity: 1.0,
+  renderScale: QUALITY_PROFILES[DEVICE_CAPS.recommendedQuality].defaultRenderScale,
   exposure: 1.02,
   cameraDistance: 5.4,
   showBackdropVistas: true,
@@ -247,6 +266,10 @@ export const useGameStore = create<GameState>((set, get) => ({
       quality,
       renderScale: QUALITY_PROFILES[quality].defaultRenderScale,
     }),
+  setAdaptiveQuality: (adaptiveQuality) => set({ adaptiveQuality }),
+  setTouchControlsMode: (touchControlsMode) => set({ touchControlsMode }),
+  setTouchSensitivity: (touchSensitivity) =>
+    set({ touchSensitivity: Math.max(0.4, Math.min(2.2, touchSensitivity)) }),
   setRenderScale: (renderScale) => set({ renderScale: Math.max(0.6, Math.min(1.5, renderScale)) }),
   setExposure: (exposure) => set({ exposure: Math.max(0.6, Math.min(1.6, exposure)) }),
   setCameraDistance: (cameraDistance) =>
@@ -454,9 +477,12 @@ export const useGameStore = create<GameState>((set, get) => ({
     try {
       const s = get();
       const payload = {
+        saveVersion: SAVE_VERSION,
+        savedAt: new Date().toISOString(),
         currentZone: s.currentZone,
         lightingPreset: s.lightingPreset,
         weather: s.weather,
+        quality: s.quality,
         health: s.health,
         quests: s.quests,
         inventory: s.inventory,

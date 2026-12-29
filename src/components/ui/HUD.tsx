@@ -106,9 +106,9 @@ function MiniMap() {
   }, []);
 
   return (
-    <div className="relative w-28 h-28 rounded-full border border-[#d6b16a]/45 shadow-[0_10px_28px_rgba(0,0,0,0.65)] overflow-hidden glass-panel">
+    <div className="relative w-20 h-20 sm:w-28 sm:h-28 shrink-0 rounded-full border border-[#d6b16a]/45 shadow-[0_10px_28px_rgba(0,0,0,0.65)] overflow-hidden glass-panel">
       <canvas ref={canvasRef} width={112} height={112} className="w-full h-full" />
-      <span className="absolute top-1 left-1/2 -translate-x-1/2 text-[9px] font-display text-[#e6c57a] tracking-widest">
+      <span className="absolute top-0.5 sm:top-1 left-1/2 -translate-x-1/2 text-[8px] sm:text-[9px] font-display text-[#e6c57a] tracking-widest">
         N
       </span>
     </div>
@@ -135,6 +135,9 @@ export function HUD() {
   const fpsEstimate = useGameStore((s) => s.fpsEstimate);
   const quality = useGameStore((s) => s.quality);
   const lightingPreset = useGameStore((s) => s.lightingPreset);
+  const isTouchDevice = useGameStore((s) => s.isTouchDevice);
+  const touchControlsMode = useGameStore((s) => s.touchControlsMode);
+  const showTouchUI = touchControlsMode === 'on' || (touchControlsMode === 'auto' && isTouchDevice);
 
   useEffect(() => {
     if (!toast) return;
@@ -152,7 +155,7 @@ export function HUD() {
   };
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-5">
+    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between safe-hud-padding">
       {/* Subtle underwater tint when diving below river surface */}
       {waterState === 'underwater' && (
         <div
@@ -253,9 +256,9 @@ export function HUD() {
             </button>
           </div>
 
-          {/* Slim active objective panel */}
+          {/* Slim active objective panel (hidden on ultra-narrow touch viewports so view stays clean) */}
           {activeQuest && (
-            <div className="glass-panel rounded-sm px-3.5 py-2.5 max-w-[260px] text-right">
+            <div className="hidden sm:block glass-panel rounded-sm px-3.5 py-2.5 max-w-[260px] text-right">
               <div className="flex items-center justify-end gap-1.5 text-[10px] tracking-[0.2em] uppercase text-[#d6b16a] font-display">
                 <Compass className="w-3 h-3" />
                 <span>{quests.every((q) => q.done) ? 'Journey Complete' : 'Active Objective'}</span>
@@ -294,7 +297,7 @@ export function HUD() {
           </div>
         )}
 
-        {interactPrompt && (
+        {interactPrompt && !showTouchUI && (
           <button
             onClick={handleInteractClick}
             className="pointer-events-auto glass-panel flex items-center gap-2.5 px-4 py-2 rounded-sm border-[#e2be73]/65 hover:bg-[#d6b16a]/20 transition animate-fade-up"
@@ -306,17 +309,19 @@ export function HUD() {
           </button>
         )}
 
-        <div className="text-[10px] tracking-[0.16em] uppercase text-[#d8cbb2]/65 flex flex-wrap justify-center gap-3">
-          <span>WASD Move/Swim</span>
-          <span>Shift Run</span>
-          <span>Space Jump/Surface</span>
-          <span>Ctrl Dive</span>
-          <span>E Interact</span>
-          <span>I Satchel</span>
-          <span>L Letter</span>
-          <span>M Map</span>
-          <span>F5 Save</span>
-        </div>
+        {!showTouchUI && (
+          <div className="hidden sm:flex text-[10px] tracking-[0.16em] uppercase text-[#d8cbb2]/65 flex-wrap justify-center gap-3">
+            <span>WASD Move/Swim</span>
+            <span>Shift Run</span>
+            <span>Space Jump/Surface</span>
+            <span>Ctrl Dive</span>
+            <span>E Interact</span>
+            <span>I Satchel</span>
+            <span>L Letter</span>
+            <span>M Map</span>
+            <span>F5 Save</span>
+          </div>
+        )}
       </div>
     </div>
   );

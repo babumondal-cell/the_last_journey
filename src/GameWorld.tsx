@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -62,9 +62,10 @@ function SceneContent() {
 
 export function GameWorld() {
   const renderScale = useGameStore((s) => s.renderScale);
+  const [contextLost, setContextLost] = useState(false);
 
   return (
-    <div className="absolute inset-0 w-full h-full">
+    <div className="absolute inset-0 w-full h-full touch-none-strict">
       <Canvas
         shadows="percentage"
         dpr={renderScale}
@@ -79,11 +80,38 @@ export function GameWorld() {
         onCreated={({ gl }) => {
           gl.shadowMap.enabled = true;
           gl.shadowMap.type = THREE.PCFSoftShadowMap;
+          const dom = gl.domElement;
+          dom.addEventListener('webglcontextlost', (e) => {
+            e.preventDefault();
+            setContextLost(true);
+          });
+          dom.addEventListener('webglcontextrestored', () => {
+            setContextLost(false);
+          });
         }}
       >
         <color attach="background" args={['#b9ad95']} />
         <SceneContent />
       </Canvas>
+
+      {contextLost && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#0b0d0f]/92 p-6 text-center">
+          <div className="glass-panel max-w-sm rounded-sm p-6">
+            <h2 className="font-display text-lg tracking-[0.2em] uppercase text-[#e6c57a] mb-2">
+              Graphics Context Paused
+            </h2>
+            <p className="text-xs text-[#d8cbb2]/90 mb-4 leading-relaxed">
+              Your device temporarily reclaimed WebGL memory. Lowering quality to LOW helps prevent pauses on mobile GPUs.
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-sm border border-[#d6b16a]/70 bg-[#d6b16a]/20 font-display text-xs tracking-[0.18em] uppercase text-[#faf0da]"
+            >
+              Reload World
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

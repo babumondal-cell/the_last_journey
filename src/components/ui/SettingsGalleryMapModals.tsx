@@ -10,6 +10,16 @@ export function SettingsModal() {
   const toggleSettings = useGameStore((s) => s.toggleSettings);
   const quality = useGameStore((s) => s.quality);
   const setQuality = useGameStore((s) => s.setQuality);
+  const recommendedQuality = useGameStore((s) => s.recommendedQuality);
+  const qualityReason = useGameStore((s) => s.qualityReason);
+  const adaptiveQuality = useGameStore((s) => s.adaptiveQuality);
+  const setAdaptiveQuality = useGameStore((s) => s.setAdaptiveQuality);
+  const touchControlsMode = useGameStore((s) => s.touchControlsMode);
+  const setTouchControlsMode = useGameStore((s) => s.setTouchControlsMode);
+  const touchSensitivity = useGameStore((s) => s.touchSensitivity);
+  const setTouchSensitivity = useGameStore((s) => s.setTouchSensitivity);
+  const saveGame = useGameStore((s) => s.saveGame);
+  const loadGame = useGameStore((s) => s.loadGame);
   const renderScale = useGameStore((s) => s.renderScale);
   const setRenderScale = useGameStore((s) => s.setRenderScale);
   const exposure = useGameStore((s) => s.exposure);
@@ -55,15 +65,27 @@ export function SettingsModal() {
         </h2>
 
         <div className="space-y-6 text-xs">
-          {/* Quality Preset */}
+          {/* Quality Preset + Adaptive Device Suggestion */}
           <div>
-            <div className="uppercase tracking-[0.18em] text-[#cbbda4] mb-2">Quality Preset</div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span className="uppercase tracking-[0.18em] text-[#cbbda4]">
+                Quality Preset <span className="text-[#e6c57a]/85">(Recommended: {recommendedQuality})</span>
+              </span>
+              <label className="flex items-center gap-2 text-[11px] text-[#e6c57a] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={adaptiveQuality}
+                  onChange={(e) => setAdaptiveQuality(e.target.checked)}
+                />
+                Auto-adjust on low FPS
+              </label>
+            </div>
             <div className="grid grid-cols-3 gap-2">
               {qualityKeys.map((q) => (
                 <button
                   key={q}
                   onClick={() => setQuality(q)}
-                  className={`py-2 rounded-sm border font-display tracking-[0.18em] uppercase transition ${
+                  className={`py-2.5 min-h-[40px] rounded-sm border font-display tracking-[0.18em] uppercase transition ${
                     quality === q
                       ? 'border-[#e6c57a] bg-[#d6b16a]/24 text-[#faf0da]'
                       : 'border-white/15 hover:border-[#d6b16a]/55 text-[#cfc2aa]'
@@ -72,6 +94,44 @@ export function SettingsModal() {
                   {QUALITY_PROFILES[q].label}
                 </button>
               ))}
+            </div>
+            <div className="text-[10px] text-[#c7b99e]/75 mt-1.5">{qualityReason}</div>
+          </div>
+
+          {/* Mobile / Touch Controls */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-white/10 pt-4">
+            <div>
+              <div className="uppercase tracking-[0.18em] text-[#cbbda4] mb-2">Touch Controls</div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['auto', 'on', 'off'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    onClick={() => setTouchControlsMode(mode)}
+                    className={`py-2 min-h-[38px] rounded-sm border text-[10px] tracking-[0.12em] uppercase transition ${
+                      touchControlsMode === mode
+                        ? 'border-[#e6c57a] bg-[#d6b16a]/24 text-[#faf0da]'
+                        : 'border-white/15 hover:border-[#d6b16a]/55 text-[#cfc2aa]'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between mb-1.5 text-[#cbbda4]">
+                <span>Touch Camera Sensitivity</span>
+                <span>{touchSensitivity.toFixed(1)}×</span>
+              </div>
+              <input
+                type="range"
+                min={0.5}
+                max={2.0}
+                step={0.1}
+                value={touchSensitivity}
+                onChange={(e) => setTouchSensitivity(parseFloat(e.target.value))}
+                className="medieval-slider mt-2"
+              />
             </div>
           </div>
 
@@ -212,20 +272,36 @@ export function SettingsModal() {
             ))}
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/10 pt-4">
-            <button
-              onClick={() => {
-                resetGame();
-                toggleSettings(false);
-              }}
-              className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#cf9a72] hover:text-[#f0c098] transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Restart Journey
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => saveGame()}
+                className="px-3.5 py-2 min-h-[38px] rounded-sm border border-[#d6b16a]/50 hover:bg-[#d6b16a]/18 text-[11px] uppercase tracking-[0.14em] text-[#e8dcc4] transition"
+              >
+                Save
+              </button>
+              <button
+                onClick={() => {
+                  if (loadGame()) toggleSettings(false);
+                }}
+                className="px-3.5 py-2 min-h-[38px] rounded-sm border border-white/20 hover:border-[#d6b16a]/50 text-[11px] uppercase tracking-[0.14em] text-[#d6c8b0] transition"
+              >
+                Load
+              </button>
+              <button
+                onClick={() => {
+                  resetGame();
+                  toggleSettings(false);
+                }}
+                className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.14em] text-[#cf9a72] hover:text-[#f0c098] transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Restart
+              </button>
+            </div>
             <button
               onClick={() => toggleSettings(false)}
-              className="px-6 py-2 rounded-sm border border-[#d6b16a]/70 bg-[#d6b16a]/18 hover:bg-[#d6b16a]/30 font-display text-xs tracking-[0.2em] uppercase text-[#faf0da] transition"
+              className="px-6 py-2 min-h-[40px] rounded-sm border border-[#d6b16a]/70 bg-[#d6b16a]/18 hover:bg-[#d6b16a]/30 font-display text-xs tracking-[0.2em] uppercase text-[#faf0da] transition"
             >
               Done
             </button>

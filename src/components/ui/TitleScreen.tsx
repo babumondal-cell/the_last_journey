@@ -99,7 +99,7 @@ export function TitleScreen() {
         </div>
 
         <h1
-          className="font-display font-semibold text-5xl sm:text-7xl tracking-[0.18em] text-[#f4ebd8]"
+          className="font-display font-semibold text-3xl sm:text-5xl lg:text-7xl tracking-[0.16em] text-[#f4ebd8]"
           style={{ textShadow: '0 8px 34px rgba(0,0,0,0.85)' }}
         >
           THE LAST JOURNEY

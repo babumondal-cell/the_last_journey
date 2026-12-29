@@ -15,20 +15,31 @@ npm run preview  # Serve dist/ on http://localhost:4173
 
 ---
 
-## Controls
+## Controls (Desktop & Mobile)
 
-| Action | Key / Input |
-|---|---|
-| Move | `WASD` or Arrow Keys |
-| Run | Hold `Shift` |
-| Jump | `Space` |
-| Orbit Camera | Click & Drag mouse |
-| Adjust Camera Distance | Mouse Scroll Wheel |
-| Interact (NPC, Door, Signpost, Bookshelf, Rune Pillar, Altar) | `E` |
-| Open Father's Letter | `L` |
-| Valley Map & Fast Travel | `M` |
-| Background Art Gallery (All 11 Backdrops) | `G` |
-| Settings & Pause | `Esc` |
+| Action | Desktop | Mobile / Touch |
+|---|---|---|
+| Move / Swim | `WASD` or Arrow Keys | Bottom-left virtual analog joystick (8-direction + diagonal) |
+| Run | Hold `Shift` | Tap `Run` toggle button |
+| Jump / Swim Up / Climb Out | `Space` | `Jump` button (switches to `Up` / `Climb` in water) |
+| Dive Underwater | `Ctrl` | `Dive` button (appears in deep water) |
+| Orbit Camera | Click & Drag mouse | Drag right side of screen |
+| Adjust Camera Distance | Mouse Scroll Wheel | Settings → Camera Distance |
+| Interact (NPC, Door, Chest, Campfire, Letter, Rune) | `E` | Glowing contextual `Interact` button |
+| Traveller's Satchel & Portrait | `I` | Top-right Backpack button |
+| Open Father's Letter | `L` | Top-right Parchment button |
+| Valley Map & Fast Travel | `M` | Top-right Map button |
+| Background Art Gallery (All 11 Backdrops) | `G` | Top-right Gallery button |
+| Quick Save / Load | `F5` / Satchel or Settings | Satchel or Settings (`Save` / `Load`, versioned `localStorage`) |
+| Settings & Pause | `Esc` | Top-right Settings button |
+
+> **Note on Saves:** Saves use versioned browser `localStorage` (`saveVersion: 2`) and persist reliably across page reloads on the same browser/device. Cross-device cloud sync is not implemented (no backend account server).
+
+## Adaptive Graphics & Device Profiles
+
+- **Automatic detection** (`src/utils/deviceCapabilities.ts`): inspects CPU core count, `deviceMemory`, coarse pointer / touch capability, screen dimensions, and WebGL renderer hints (not solely user-agent strings) to recommend `LOW`, `MEDIUM`, or `HIGH`.
+- **Auto-adjust on low FPS**: optional watchdog in `PlayerController.tsx` steps down quality (`HIGH → MEDIUM → LOW`) only after sustained low frame rate (`< 18 FPS` for ~10s) to avoid thrashing.
+- **Manual override**: players can choose `LOW`, `MEDIUM`, or `HIGH` plus Render Scale, Exposure, Touch Controls (`Auto / On / Off`), and Touch Camera Sensitivity inside Settings.
 
 ---
 

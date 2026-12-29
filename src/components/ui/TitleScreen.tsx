@@ -1,15 +1,21 @@
-import { useEffect, useMemo } from 'react';
-import { Image as ImageIcon, Play, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { History, Image as ImageIcon, Play, SlidersHorizontal } from 'lucide-react';
 import { GALLERY_BACKDROPS } from '../../data/gameData';
-import { useGameStore } from '../../store/useGameStore';
+import { hasSavedGame, useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 
 export function TitleScreen() {
   const titleSlideIndex = useGameStore((s) => s.titleSlideIndex);
   const setTitleSlideIndex = useGameStore((s) => s.setTitleSlideIndex);
   const startGame = useGameStore((s) => s.startGame);
+  const loadGame = useGameStore((s) => s.loadGame);
   const toggleSettings = useGameStore((s) => s.toggleSettings);
   const toggleGallery = useGameStore((s) => s.toggleGallery);
+  const [canContinue, setCanContinue] = useState(false);
+
+  useEffect(() => {
+    setCanContinue(hasSavedGame());
+  }, []);
 
   // Smoothly cycle through all 11 user-supplied background paintings
   useEffect(() => {
@@ -83,7 +89,7 @@ export function TitleScreen() {
       </div>
 
       {/* Top delicate header */}
-      <div className="relative z-10 flex items-center justify-between px-8 pt-6 text-xs tracking-[0.26em] uppercase text-[#e6d5b2]/75 font-display">
+      <div className="relative z-10 flex items-center justify-between px-6 sm:px-8 pt-[max(24px,env(safe-area-inset-top))] text-xs tracking-[0.26em] uppercase text-[#e6d5b2]/75 font-display">
         <span>Ravenbrook Valley</span>
         <span>{active.location}</span>
       </div>
@@ -109,22 +115,36 @@ export function TitleScreen() {
           {active.caption}
         </p>
 
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
           <button
             onClick={() => {
               audioManager.unlock();
               audioManager.playSfx('chime', 0.6);
               startGame(true);
             }}
-            className="group flex items-center gap-3 px-9 py-3.5 rounded-sm font-display text-sm tracking-[0.24em] uppercase border border-[#d6b16a]/75 bg-[#d6b16a]/18 hover:bg-[#d6b16a]/32 text-[#faf1de] transition-all duration-300 shadow-[0_12px_36px_rgba(0,0,0,0.6)]"
+            className="group flex items-center gap-3 px-8 sm:px-9 py-3.5 min-h-[44px] rounded-sm font-display text-sm tracking-[0.24em] uppercase border border-[#d6b16a]/75 bg-[#d6b16a]/18 hover:bg-[#d6b16a]/32 text-[#faf1de] transition-all duration-300 shadow-[0_12px_36px_rgba(0,0,0,0.6)]"
           >
             <Play className="w-4 h-4 fill-[#e8c882] text-[#e8c882] transition-transform group-hover:scale-110" />
             Begin Journey
           </button>
 
+          {canContinue && (
+            <button
+              onClick={() => {
+                audioManager.unlock();
+                audioManager.playSfx('chime', 0.55);
+                if (!loadGame()) startGame(false);
+              }}
+              className="flex items-center gap-2.5 px-6 py-3.5 min-h-[44px] rounded-sm font-display text-xs tracking-[0.2em] uppercase border border-[#d6b16a]/55 bg-[#1a1610]/70 hover:bg-[#d6b16a]/22 text-[#f4e8ce] transition"
+            >
+              <History className="w-4 h-4 text-[#e6c57a]" />
+              Continue Journey
+            </button>
+          )}
+
           <button
             onClick={() => toggleGallery(true)}
-            className="flex items-center gap-2 px-5 py-3.5 rounded-sm font-display text-xs tracking-[0.2em] uppercase glass-panel hover:border-[#d6b16a]/65 text-[#e8dcc4] transition"
+            className="flex items-center gap-2 px-5 py-3.5 min-h-[44px] rounded-sm font-display text-xs tracking-[0.2em] uppercase glass-panel hover:border-[#d6b16a]/65 text-[#e8dcc4] transition"
           >
             <ImageIcon className="w-4 h-4 text-[#d6b16a]" />
             Art Backdrops ({GALLERY_BACKDROPS.length})
@@ -132,7 +152,7 @@ export function TitleScreen() {
 
           <button
             onClick={() => toggleSettings(true)}
-            className="flex items-center gap-2 px-5 py-3.5 rounded-sm font-display text-xs tracking-[0.2em] uppercase glass-panel hover:border-[#d6b16a]/65 text-[#e8dcc4] transition"
+            className="flex items-center gap-2 px-5 py-3.5 min-h-[44px] rounded-sm font-display text-xs tracking-[0.2em] uppercase glass-panel hover:border-[#d6b16a]/65 text-[#e8dcc4] transition"
           >
             <SlidersHorizontal className="w-4 h-4 text-[#d6b16a]" />
             Settings
@@ -141,8 +161,8 @@ export function TitleScreen() {
       </div>
 
       {/* Bottom selectable filmstrip displaying all 11 uploaded background images */}
-      <div className="relative z-10 px-6 pb-5 flex flex-col items-center gap-2">
-        <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1 scrollbar-thin">
+      <div className="relative z-10 px-6 pb-[max(20px,env(safe-area-inset-bottom))] flex flex-col items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto touch-pan-x no-scrollbar max-w-full py-1 px-2">
           {GALLERY_BACKDROPS.map((bg, i) => (
             <button
               key={bg.id}

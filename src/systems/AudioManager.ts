@@ -1,8 +1,8 @@
 import { Howl, Howler } from 'howler';
 import { LANDMARKS, getRiverCenterZ, type WeatherId, type ZoneId } from '../data/worldLayout';
 
-type LoopKey = 'wind' | 'river' | 'birds' | 'fireplace' | 'rain' | 'ruins' | 'village' | 'music';
-type SfxKey = 'step_grass' | 'step_stone' | 'step_wood' | 'door' | 'parchment' | 'chime' | 'rune';
+type LoopKey = 'wind' | 'river' | 'birds' | 'fireplace' | 'rain' | 'ruins' | 'village' | 'music' | 'underwater';
+type SfxKey = 'step_grass' | 'step_stone' | 'step_wood' | 'door' | 'parchment' | 'chime' | 'rune' | 'splash' | 'swim' | 'sizzle';
 
 class AudioManagerImpl {
   private loops: Partial<Record<LoopKey, Howl>> = {};
@@ -17,7 +17,7 @@ class AudioManagerImpl {
   init() {
     if (this.initialized) return;
     this.initialized = true;
-    const loopFiles: LoopKey[] = ['wind', 'river', 'birds', 'fireplace', 'rain', 'ruins', 'village', 'music'];
+    const loopFiles: LoopKey[] = ['wind', 'river', 'birds', 'fireplace', 'rain', 'ruins', 'village', 'music', 'underwater'];
     for (const k of loopFiles) {
       this.loops[k] = new Howl({
         src: [`/assets/audio/${k}.mp3`],
@@ -28,7 +28,7 @@ class AudioManagerImpl {
       });
       this.loops[k]!.play();
     }
-    const sfxFiles: SfxKey[] = ['step_grass', 'step_stone', 'step_wood', 'door', 'parchment', 'chime', 'rune'];
+    const sfxFiles: SfxKey[] = ['step_grass', 'step_stone', 'step_wood', 'door', 'parchment', 'chime', 'rune', 'splash', 'swim', 'sizzle'];
     for (const k of sfxFiles) {
       this.sfx[k] = new Howl({
         src: [`/assets/audio/${k}.mp3`],
@@ -59,11 +59,13 @@ class AudioManagerImpl {
     pz: number,
     zone: ZoneId,
     weather: WeatherId,
-    playing: boolean
+    playing: boolean,
+    underwater = false
   ) {
     if (!this.initialized || this.muted) return;
     const amb = this.ambVol * (playing ? 1 : 0.45);
     const mus = this.musicVol * (playing ? 1 : 0.72);
+    const muffle = underwater ? 0.2 : 1.0;
 
     const riverDist = Math.abs(pz - getRiverCenterZ(px));
     const riverW = zone.endsWith('interior') ? 0.04 : Math.max(0, 1 - riverDist / 38);
@@ -92,14 +94,15 @@ class AudioManagerImpl {
       : 0.28;
     const rainW = weather === 'rain' ? (zone.endsWith('interior') ? 0.22 : 0.65) : 0;
 
-    this.lerpVol('wind', windW * amb);
-    this.lerpVol('river', riverW * 0.82 * amb);
-    this.lerpVol('birds', birdsW * amb);
-    this.lerpVol('fireplace', fireW * amb);
-    this.lerpVol('rain', rainW * amb);
-    this.lerpVol('ruins', ruinsW * 0.65 * amb);
-    this.lerpVol('village', villageW * 0.48 * amb);
-    this.lerpVol('music', mus * (zone === 'ancient_ruins' ? 0.45 : 0.88));
+    this.lerpVol('wind', windW * amb * muffle);
+    this.lerpVol('river', riverW * 0.82 * amb * muffle);
+    this.lerpVol('birds', birdsW * amb * muffle);
+    this.lerpVol('fireplace', fireW * amb * muffle);
+    this.lerpVol('rain', rainW * amb * muffle);
+    this.lerpVol('ruins', ruinsW * 0.65 * amb * muffle);
+    this.lerpVol('village', villageW * 0.48 * amb * muffle);
+    this.lerpVol('underwater', underwater ? 0.88 * amb : 0);
+    this.lerpVol('music', mus * (zone === 'ancient_ruins' ? 0.45 : 0.88) * (underwater ? 0.45 : 1));
   }
 
   private lerpVol(key: LoopKey, target: number) {
@@ -127,7 +130,7 @@ class AudioManagerImpl {
     sound.play();
   }
 
-  playSfx(key: 'door' | 'parchment' | 'chime' | 'rune', volScale = 0.7) {
+  playSfx(key: 'door' | 'parchment' | 'chime' | 'rune' | 'splash' | 'swim' | 'sizzle', volScale = 0.7) {
     if (!this.initialized || this.muted) return;
     const sound = this.sfx[key];
     if (!sound) return;

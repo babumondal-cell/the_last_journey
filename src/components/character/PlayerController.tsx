@@ -336,25 +336,32 @@ export function PlayerController() {
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
 
-    // Lightweight perf monitor + conservative adaptive quality watchdog (steps down only after sustained low FPS)
+    // Lightweight perf monitor + conservative adaptive quality watchdog (ignores startup & screenshot spikes)
     fpsAccumRef.current.frames += 1;
     fpsAccumRef.current.time += rawDelta;
     if (fpsAccumRef.current.cooldown > 0) fpsAccumRef.current.cooldown -= rawDelta;
-    if (fpsAccumRef.current.time >= 0.8) {
+    if (fpsAccumRef.current.time >= 0.85) {
       const fps = Math.round(fpsAccumRef.current.frames / fpsAccumRef.current.time);
       setFpsEstimate(fps);
       playerRuntime.drawCalls = gl.info.render.calls;
       playerRuntime.triangles = gl.info.render.triangles;
       const st = useGameStore.getState();
-      if (st.phase === 'playing' && st.adaptiveQuality && fpsAccumRef.current.cooldown <= 0) {
-        if (fps < 18 && st.quality !== 'LOW') {
+      if (
+        st.phase === 'playing' &&
+        st.adaptiveQuality &&
+        !document.hidden &&
+        state.clock.elapsedTime > 7 &&
+        fpsAccumRef.current.cooldown <= 0 &&
+        fps > 3
+      ) {
+        if (fps < 16 && st.quality !== 'LOW') {
           fpsAccumRef.current.lowStreak += 1;
           if (fpsAccumRef.current.lowStreak >= 12) {
             const nextQ = st.quality === 'HIGH' ? 'MEDIUM' : 'LOW';
             st.setQuality(nextQ);
             st.pushToast('Graphics Adjusted', `Switched to ${nextQ} quality for smoother playback.`);
             fpsAccumRef.current.lowStreak = 0;
-            fpsAccumRef.current.cooldown = 18;
+            fpsAccumRef.current.cooldown = 20;
           }
         } else {
           fpsAccumRef.current.lowStreak = Math.max(0, fpsAccumRef.current.lowStreak - 1);
@@ -484,12 +491,18 @@ export function PlayerController() {
         playerRuntime.yaw += diff * (1 - Math.exp(-dt * (isSwimming ? 7 : 12)));
       }
 
-      // Footsteps / shallow water splashes
-      if (isSwimming || (!onBridge && depth >= 0.22)) {
+      // Footsteps / authentic water splash & swim stroke SFX!
+      if (isSwimming) {
         waterStepRef.current += dt;
-        if (waterStepRef.current > (isSwimming ? 0.55 : 0.42)) {
+        if (waterStepRef.current > 0.62) {
           waterStepRef.current = 0;
-          audioManager.playSfx('rune', 0.08);
+          audioManager.playSfx('swim', 0.42);
+        }
+      } else if (!onBridge && depth >= 0.22) {
+        waterStepRef.current += dt;
+        if (waterStepRef.current > 0.44) {
+          waterStepRef.current = 0;
+          audioManager.playSfx('splash', 0.36);
         }
       } else if (playerRuntime.grounded && playerRuntime.speed > 1.2) {
         const surface = playerRuntime.inInterior ? 'wood' : getSurfaceKind(playerRuntime.x, playerRuntime.z);
@@ -517,11 +530,11 @@ export function PlayerController() {
         playerRuntime.verticalVel = THREE.MathUtils.lerp(playerRuntime.verticalVel, buoy, dt * 4.5);
       }
       playerRuntime.y += playerRuntime.verticalVel * dt;
-      // Never sink beneath riverbed or shoot high into air
+      // Never sink beneath riverbed or shoot high into air; smooth climb lift onto shallow bank
       playerRuntime.y = THREE.MathUtils.clamp(playerRuntime.y, groundY + 0.08, WATER_LEVEL - 0.55);
-      // Detect climbing cleanly out onto shallow riverbank
-      if (depth < 1.15 && surfacing) {
-        playerRuntime.climbTimer = 0.4;
+      if (depth < 1.2 && surfacing) {
+        playerRuntime.climbTimer = 0.42;
+        playerRuntime.y = THREE.MathUtils.lerp(playerRuntime.y, groundY + 0.2, dt * 8);
       }
     } else {
       playerRuntime.isDiving = false;
@@ -556,7 +569,7 @@ export function PlayerController() {
       if (fireDist < 1.02) {
         playerRuntime.burnCooldown = 1.6;
         damageHealth(8);
-        audioManager.playSfx('parchment', 0.65);
+        audioManager.playSfx('sizzle', 0.65);
         // Gentle step-back away from flames
         const ang = Math.atan2(playerRuntime.x - LANDMARKS.campsite.x, playerRuntime.z - LANDMARKS.campsite.z);
         playerRuntime.x += Math.sin(ang) * 0.9;
@@ -678,7 +691,14 @@ export function PlayerController() {
     if (audioTimerRef.current >= 0.18) {
       audioTimerRef.current = 0;
       const st = useGameStore.getState();
-      audioManager.updateSpatial(playerRuntime.x, playerRuntime.z, st.currentZone, st.weather, st.phase === 'playing');
+      audioManager.updateSpatial(
+        playerRuntime.x,
+        playerRuntime.z,
+        st.currentZone,
+        st.weather,
+        st.phase === 'playing',
+        playerRuntime.waterState === 'underwater'
+      );
     }
   });
 

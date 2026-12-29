@@ -115,9 +115,15 @@ export function RavenbrookVillage() {
     registerBoxCollider('rv_cart2', 6.5, 16.5, 1.25, 1.9, -0.8, -10, 6, null, 'cart');
     registerBoxCollider('rv_notice', -5.5, 16.5, 1.0, 0.35, 0.35, -10, 5, null, 'prop');
     registerCircleCollider('rv_lamp1', -8.8, 22.8, 0.38, -10, 6, null, 'prop');
-    registerCircleCollider('rv_lamp2', -9.5, 13.8, 0.38, -10, 6, null, 'prop');
+    registerCircleCollider('rv_lamp2', -7.6, 15.2, 0.38, -10, 6, null, 'prop');
     registerCircleCollider('rv_lamp3', 7.5, 12.2, 0.38, -10, 6, null, 'prop');
     registerCircleCollider('rv_lamp4', 2.2, -16, 0.38, -10, 6, null, 'prop');
+    // Solid colliders for village barrels, crate & stone fire pit
+    registerCircleCollider('rv_barrel1', 2.2, 7.6, 0.48, -10, 4, null, 'prop');
+    registerCircleCollider('rv_barrel2', 2.9, 7.1, 0.44, -10, 4, null, 'prop');
+    registerCircleCollider('rv_crate1', -9.5, 11.5, 0.56, -10, 4, null, 'prop');
+    registerCircleCollider('rv_barrel3', -9.8, 13.0, 0.46, -10, 4, null, 'prop');
+    registerCircleCollider('rv_firepit', 10.8, 13.8, 0.85, -10, 4, null, 'prop');
 
     const ry = getTerrainHeight(LANDMARKS.elderRowan.x, LANDMARKS.elderRowan.z);
     interactableRegistry.set('elder_rowan', {
@@ -365,9 +371,9 @@ export function RavenbrookVillage() {
         </mesh>
       </group>
 
-      {/* Real Poly Haven CC0 wrought-iron street lamps (clear of spawn sightline!) */}
+      {/* Real Poly Haven CC0 wrought-iron street lamps (clear of spawn sightline & roof overhang!) */}
       <StreetLanternGLB position={[-8.8, getTerrainHeight(-8.8, 22.8), 22.8]} intensity={7.2} />
-      <StreetLanternGLB position={[-9.5, getTerrainHeight(-9.5, 13.8), 13.8]} intensity={8.0} />
+      <StreetLanternGLB position={[-7.6, getTerrainHeight(-7.6, 15.2), 15.2]} intensity={8.0} />
       <StreetLanternGLB position={[7.5, getTerrainHeight(7.5, 12.2), 12.2]} intensity={7.5} />
       <StreetLanternGLB position={[2.2, getTerrainHeight(2.2, -16), -16]} intensity={6.5} />
 

@@ -289,12 +289,17 @@ export function HouseInterior() {
   useEffect(() => {
     removeCollidersByPrefix('hs_');
     registerBoxCollider('hs_table', -3.4, 1.2, 1.05, 0.72, 0, -2, 3, 'house_interior', 'stall');
+    registerBoxCollider('hs_chair', -4.5, 1.2, 0.42, 0.42, 0, -2, 3, 'house_interior', 'stall');
+    registerBoxCollider('hs_hearth', -7.4, -1.2, 0.85, 2.0, 0, -2, 4, 'house_interior', 'wall');
+    registerBoxCollider('hs_study_desk', -2.0, -7.2, 0.85, 0.62, 0, -2, 3, 'house_interior', 'stall');
     registerBoxCollider('hs_bath', 5.2, -1.8, 1.65, 1.15, 0, -2, 3, 'house_interior', 'stall');
     registerBoxCollider('hs_bed', 4.5, 3.2, 1.35, 1.75, 0, -2, 3, 'house_interior', 'stall');
     registerBoxCollider('hs_part_l', -5.9, -5.0, 2.3, 0.35, 0, -2, 6, 'house_interior', 'wall');
     registerBoxCollider('hs_part_r', 3.6, -5.0, 4.5, 0.35, 0, -2, 6, 'house_interior', 'wall');
     registerBoxCollider('hs_shelf_door', -2.0, -4.65, 1.5, 0.45, 0, -2, 6, 'house_interior', 'door');
+    registerBoxCollider('hs_shelf_open', -4.5, -4.65, 1.5, 0.45, 0, -2, 6, 'house_interior', 'stall');
     setColliderEnabled('hs_shelf_door', !secretRoomOpen);
+    setColliderEnabled('hs_shelf_open', secretRoomOpen);
 
     interactableRegistry.set('house_exit', {
       id: 'house_exit',

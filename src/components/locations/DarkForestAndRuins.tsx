@@ -44,6 +44,8 @@ export function DarkForestAndRuins() {
   const relicClaimed = useGameStore((s) => s.relicClaimed);
   const triggerRunePillar = useGameStore((s) => s.triggerRunePillar);
   const claimRelic = useGameStore((s) => s.claimRelic);
+  const campChestOpened = useGameStore((s) => s.openedChests.includes('forest_campsite_chest'));
+  const openChest = useGameStore((s) => s.openChest);
 
   const stoneTex = useMemo(() => getTiledTextureSet('mossy_stone', 2.6, 2.2), []);
   const oldStoneTex = useMemo(() => getTiledTextureSet('old_stone', 2.2, 2.2), []);
@@ -56,13 +58,18 @@ export function DarkForestAndRuins() {
   const gateDoorRef = useRef<THREE.Mesh>(null);
   const relicRef = useRef<THREE.Group>(null);
   const mistGroupRef = useRef<THREE.Group>(null);
+  const campLidRef = useRef<THREE.Mesh>(null);
 
   const setSittingAtFire = useGameStore((s) => s.setSittingAtFire);
   const isSittingAtFire = useGameStore((s) => s.isSittingAtFire);
 
   useEffect(() => {
     removeCollidersByPrefix('df_');
-    // Solid colliders for forest arch, ruins columns, pillars, standing stone, vault walls & sliding gate
+    // Solid colliders for campsite tent, barrel, crate, forest arch, ruins columns, pillars, standing stone, vault walls & sliding gate
+    registerCircleCollider('df_tent', LANDMARKS.campsite.x - 3.2, LANDMARKS.campsite.z - 1.6, 1.85, -10, 6, null, 'prop');
+    registerCircleCollider('df_camp_barrel', LANDMARKS.campsite.x + 2.2, LANDMARKS.campsite.z - 1.1, 0.46, -10, 4, null, 'prop');
+    registerCircleCollider('df_camp_crate', LANDMARKS.campsite.x + 2.6, LANDMARKS.campsite.z + 0.4, 0.52, -10, 4, null, 'prop');
+    registerBoxCollider('df_camp_chest', LANDMARKS.campsite.x + 1.1, LANDMARKS.campsite.z + 2.2, 0.58, 0.42, -0.45, -10, 4, null, 'stall');
     registerBoxCollider('df_arch_l', LANDMARKS.forestArch.x - 4.2, LANDMARKS.forestArch.z, 1.35, 1.25, 0.14, -10, 14, null, 'wall');
     registerBoxCollider('df_arch_r', LANDMARKS.forestArch.x + 4.2, LANDMARKS.forestArch.z, 1.35, 1.25, 0.14, -10, 14, null, 'wall');
     registerBoxCollider('df_runestone', LANDMARKS.runeStone.x, LANDMARKS.runeStone.z, 0.9, 0.42, 0.35, -10, 12, null, 'rock');
@@ -107,6 +114,29 @@ export function DarkForestAndRuins() {
       },
     });
 
+    // Lootable supply chest at the abandoned campsite
+    interactableRegistry.set('forest_campsite_chest', {
+      id: 'forest_campsite_chest',
+      label: campChestOpened ? 'Empty Supply Chest' : 'Search Campsite Chest',
+      hint: 'E',
+      x: LANDMARKS.campsite.x + 1.1,
+      y: campYLocal,
+      z: LANDMARKS.campsite.z + 2.2,
+      radius: 2.9,
+      outdoorOnly: true,
+      onInteract: () => {
+        if (!campChestOpened) {
+          audioManager.playSfx('chime', 0.6);
+          openChest('forest_campsite_chest', {
+            id: 'forest_tinder_pack',
+            name: 'Dry Tinder & Trail Rations',
+            kind: 'supply',
+            description: 'Oilcloth bundle left beneath the pines for travellers bound north.',
+          });
+        }
+      },
+    });
+
     // Register the three interactive rune pillars
     RUNE_PILLARS.forEach((p) => {
       const py = getTerrainHeight(p.x, p.z);
@@ -146,12 +176,13 @@ export function DarkForestAndRuins() {
     return () => {
       removeCollidersByPrefix('df_');
       interactableRegistry.delete('campfire_rest');
+      interactableRegistry.delete('forest_campsite_chest');
       RUNE_PILLARS.forEach((p) => interactableRegistry.delete(`rune_${p.id}`));
       interactableRegistry.delete('ruins_altar');
       runeStoneTex.dispose();
       mistTex.dispose();
     };
-  }, [triggerRunePillar, claimRelic, ruinsChamberOpen, relicClaimed, isSittingAtFire, setSittingAtFire, runeStoneTex, mistTex]);
+  }, [triggerRunePillar, claimRelic, ruinsChamberOpen, relicClaimed, isSittingAtFire, setSittingAtFire, campChestOpened, openChest, runeStoneTex, mistTex]);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -168,6 +199,9 @@ export function DarkForestAndRuins() {
       mistGroupRef.current.children.forEach((c, i) => {
         c.position.x += Math.sin(t * 0.25 + i * 1.7) * dt * 0.35;
       });
+    }
+    if (campLidRef.current) {
+      campLidRef.current.rotation.x = THREE.MathUtils.lerp(campLidRef.current.rotation.x, campChestOpened ? -1.4 : 0, dt * 6);
     }
   });
 
@@ -191,6 +225,16 @@ export function DarkForestAndRuins() {
         <GLTFProp model="dryBranches" position={[-1.8, 0, 2.2]} scale={1.0} />
         <GLTFProp model="stump" position={[3.2, 0, 1.8]} scale={1.15} />
         <GLTFProp model="bucket" position={[-1.2, 0, -1.8]} scale={0.9} />
+        <group position={[1.1, 0, 2.2]} rotation={[0, -0.45, 0]}>
+          <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.05, 0.56, 0.68]} />
+            <meshStandardMaterial color="#593f28" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.56, -0.34]} ref={campLidRef}>
+            <boxGeometry args={[1.08, 0.16, 0.7]} />
+            <meshStandardMaterial color="#4a3320" roughness={0.9} />
+          </mesh>
+        </group>
       </group>
 
       {/* Subtle forest guide lanterns along the hidden north path */}

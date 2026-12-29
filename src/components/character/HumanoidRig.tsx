@@ -162,13 +162,13 @@ export function EliasTraveler({
     const created: THREE.Object3D[] = [];
 
     if (spine2) {
-      // Hooded olive-moss traveler cloak draped cleanly behind shoulders
+      // Hooded olive-moss traveler cloak draped cleanly behind shoulders (matte weathered wool!)
       const cloakMat = new THREE.MeshStandardMaterial({
-        color: '#3f4a37',
-        roughness: 0.94,
+        color: '#2e3827',
+        roughness: 0.97,
         metalness: 0.0,
         side: THREE.DoubleSide,
-        envMapIntensity: 0.62,
+        envMapIntensity: 0.42,
       });
       const trimMat = new THREE.MeshStandardMaterial({
         color: '#9c7e47',
@@ -208,6 +208,10 @@ export function EliasTraveler({
       cape.position.set(0, 0.18, -0.11);
       cape.castShadow = true;
       spine2.add(cape);
+      // Antique gold embroidered hem trim echoing the reference portrait
+      const hemTrim = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.028, 0.014), trimMat);
+      hemTrim.position.set(0, -1.02, -0.24);
+      cape.add(hemTrim);
       cloakRef.current = cape;
       created.push(cape);
     }

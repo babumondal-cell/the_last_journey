@@ -47,6 +47,14 @@ export interface TeleportRequest {
 
 const SAVE_KEY = 'the_last_journey_save_v1';
 
+export function hasSavedGame(): boolean {
+  try {
+    return Boolean(localStorage.getItem(SAVE_KEY));
+  } catch {
+    return false;
+  }
+}
+
 interface GameState {
   phase: GamePhase;
   currentZone: ZoneId;
@@ -106,6 +114,7 @@ interface GameState {
 
   // Actions
   startGame: (withCutscene?: boolean) => void;
+  returnToTitle: () => void;
   setPhase: (phase: GamePhase) => void;
   setCurrentZone: (zone: ZoneId) => void;
   setLightingPreset: (preset: LightingPresetId, disableAuto?: boolean) => void;
@@ -240,6 +249,19 @@ export const useGameStore = create<GameState>((set, get) => ({
       showInventory: false,
       introCutsceneActive: withCutscene,
       zoneBannerNonce: get().zoneBannerNonce + 1,
+    }),
+
+  returnToTitle: () =>
+    set({
+      phase: 'title',
+      showSettings: false,
+      showGallery: false,
+      showMap: false,
+      showInventory: false,
+      activeDocumentId: null,
+      activeDialogueId: null,
+      introCutsceneActive: false,
+      isSittingAtFire: false,
     }),
 
   setPhase: (phase) => set({ phase }),

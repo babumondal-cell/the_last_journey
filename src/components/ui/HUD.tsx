@@ -145,7 +145,13 @@ export function HUD() {
     return () => window.clearTimeout(id);
   }, [toast, dismissToast]);
 
-  const activeQuest = quests.find((q) => !q.done) ?? quests[quests.length - 1];
+  // Prioritize a location-relevant incomplete quest if the player skipped ahead past the opening letter
+  const activeQuest =
+    (currentZone !== 'mountain_road'
+      ? quests.find((q) => !q.done && q.id !== 'read_letter')
+      : null) ??
+    quests.find((q) => !q.done) ??
+    quests[quests.length - 1];
   const zoneMeta = ZONE_METADATA[currentZone];
 
   const handleInteractClick = () => {
@@ -256,15 +262,15 @@ export function HUD() {
             </button>
           </div>
 
-          {/* Slim active objective panel (hidden on ultra-narrow touch viewports so view stays clean) */}
+          {/* Slim active objective panel (tighter on landscape phones so touch camera zone stays spacious) */}
           {activeQuest && (
-            <div className="hidden sm:block glass-panel rounded-sm px-3.5 py-2.5 max-w-[260px] text-right">
-              <div className="flex items-center justify-end gap-1.5 text-[10px] tracking-[0.2em] uppercase text-[#d6b16a] font-display">
+            <div className="hidden sm:block glass-panel rounded-sm px-2.5 py-2 lg:px-3.5 lg:py-2.5 max-w-[205px] lg:max-w-[260px] text-right">
+              <div className="flex items-center justify-end gap-1.5 text-[9px] lg:text-[10px] tracking-[0.18em] lg:tracking-[0.2em] uppercase text-[#d6b16a] font-display">
                 <Compass className="w-3 h-3" />
                 <span>{quests.every((q) => q.done) ? 'Journey Complete' : 'Active Objective'}</span>
               </div>
-              <div className="text-xs font-medium text-[#f2e8d4] mt-0.5">{activeQuest.title}</div>
-              <div className="text-[11px] text-[#cbbda4]/80 mt-0.5 leading-snug">
+              <div className="text-[11px] lg:text-xs font-medium text-[#f2e8d4] mt-0.5 leading-tight">{activeQuest.title}</div>
+              <div className="hidden lg:block text-[11px] text-[#cbbda4]/80 mt-0.5 leading-snug">
                 {activeQuest.description}
               </div>
             </div>

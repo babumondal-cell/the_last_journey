@@ -12,6 +12,7 @@ export function InventoryModal() {
   const openDocument = useGameStore((s) => s.openDocument);
   const saveGame = useGameStore((s) => s.saveGame);
   const loadGame = useGameStore((s) => s.loadGame);
+  const pushToast = useGameStore((s) => s.pushToast);
 
   if (!showInventory) return null;
 
@@ -118,7 +119,7 @@ export function InventoryModal() {
           <div className="mt-auto flex items-center gap-2 border-t border-white/10 pt-4">
             <button
               onClick={() => saveGame(playerRuntime.x, playerRuntime.y, playerRuntime.z, playerRuntime.yaw)}
-              className="flex items-center gap-2 px-4 py-2 rounded-sm border border-[#d6b16a]/60 bg-[#d6b16a]/15 hover:bg-[#d6b16a]/28 text-xs uppercase tracking-[0.14em] text-[#faf0da] transition"
+              className="flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-sm border border-[#d6b16a]/60 bg-[#d6b16a]/15 hover:bg-[#d6b16a]/28 text-xs uppercase tracking-[0.14em] text-[#faf0da] transition"
             >
               <Save className="w-3.5 h-3.5" />
               Save Game
@@ -126,8 +127,9 @@ export function InventoryModal() {
             <button
               onClick={() => {
                 if (loadGame()) toggleInventory(false);
+                else pushToast('No Saved Game', 'Save your journey first using F5 or Save Game.');
               }}
-              className="flex items-center gap-2 px-4 py-2 rounded-sm border border-white/20 hover:border-[#d6b16a]/55 text-xs uppercase tracking-[0.14em] text-[#e0d4bc] transition"
+              className="flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-sm border border-white/20 hover:border-[#d6b16a]/55 text-xs uppercase tracking-[0.14em] text-[#e0d4bc] transition"
             >
               <Upload className="w-3.5 h-3.5" />
               Load Save

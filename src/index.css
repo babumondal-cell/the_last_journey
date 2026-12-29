@@ -162,6 +162,14 @@ input[type='range'].medieval-slider::-webkit-slider-thumb {
   box-shadow: 0 0 8px rgba(226, 194, 130, 0.55);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .scrollbar-thin::-webkit-scrollbar {
   width: 5px;
   height: 5px;

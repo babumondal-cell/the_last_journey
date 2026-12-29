@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { MapPin, RotateCcw, X } from 'lucide-react';
+import { Home, MapPin, RotateCcw, X } from 'lucide-react';
 import { GALLERY_BACKDROPS } from '../../data/gameData';
 import { LIGHTING_PRESETS, QUALITY_PROFILES } from '../../data/lightingPresets';
 import { ZONE_METADATA, type LightingPresetId, type QualityId, type WeatherId, type ZoneId } from '../../data/worldLayout';
 import { useGameStore } from '../../store/useGameStore';
+import { playerRuntime } from '../../utils/playerState';
 
 export function SettingsModal() {
   const showSettings = useGameStore((s) => s.showSettings);
@@ -39,6 +40,9 @@ export function SettingsModal() {
   const sfxVolume = useGameStore((s) => s.sfxVolume);
   const setVolume = useGameStore((s) => s.setVolume);
   const resetGame = useGameStore((s) => s.resetGame);
+  const returnToTitle = useGameStore((s) => s.returnToTitle);
+  const pushToast = useGameStore((s) => s.pushToast);
+  const phase = useGameStore((s) => s.phase);
 
   if (!showSettings) return null;
 
@@ -273,18 +277,19 @@ export function SettingsModal() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               <button
-                onClick={() => saveGame()}
-                className="px-3.5 py-2 min-h-[38px] rounded-sm border border-[#d6b16a]/50 hover:bg-[#d6b16a]/18 text-[11px] uppercase tracking-[0.14em] text-[#e8dcc4] transition"
+                onClick={() => saveGame(playerRuntime.x, playerRuntime.y, playerRuntime.z, playerRuntime.yaw)}
+                className="px-3.5 py-2 min-h-[40px] rounded-sm border border-[#d6b16a]/50 hover:bg-[#d6b16a]/18 text-[11px] uppercase tracking-[0.14em] text-[#e8dcc4] transition"
               >
                 Save
               </button>
               <button
                 onClick={() => {
                   if (loadGame()) toggleSettings(false);
+                  else pushToast('No Saved Game', 'Save your journey first using F5 or the Save button.');
                 }}
-                className="px-3.5 py-2 min-h-[38px] rounded-sm border border-white/20 hover:border-[#d6b16a]/50 text-[11px] uppercase tracking-[0.14em] text-[#d6c8b0] transition"
+                className="px-3.5 py-2 min-h-[40px] rounded-sm border border-white/20 hover:border-[#d6b16a]/50 text-[11px] uppercase tracking-[0.14em] text-[#d6c8b0] transition"
               >
                 Load
               </button>
@@ -293,11 +298,20 @@ export function SettingsModal() {
                   resetGame();
                   toggleSettings(false);
                 }}
-                className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.14em] text-[#cf9a72] hover:text-[#f0c098] transition"
+                className="flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] text-[11px] uppercase tracking-[0.14em] text-[#cf9a72] hover:text-[#f0c098] transition"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Restart
               </button>
+              {phase !== 'title' && (
+                <button
+                  onClick={() => returnToTitle()}
+                  className="flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-sm border border-white/15 hover:border-[#d6b16a]/50 text-[11px] uppercase tracking-[0.14em] text-[#e0d2b8] transition"
+                >
+                  <Home className="w-3.5 h-3.5 text-[#d6b16a]" />
+                  Main Menu
+                </button>
+              )}
             </div>
             <button
               onClick={() => toggleSettings(false)}
@@ -338,7 +352,7 @@ export function GalleryModal() {
       />
 
       {/* Top bar */}
-      <div className="relative z-10 flex items-center justify-between px-8 py-5">
+      <div className="relative z-10 flex items-center justify-between px-5 sm:px-8 pt-[max(20px,env(safe-area-inset-top))] pb-4">
         <div>
           <div className="font-display text-sm tracking-[0.24em] uppercase text-[#e6c57a]">
             Background Art & Vistas
@@ -367,7 +381,7 @@ export function GalleryModal() {
       </div>
 
       {/* Caption & Thumbnail Strip */}
-      <div className="relative z-10 mt-auto px-8 pb-6 flex flex-col gap-4">
+      <div className="relative z-10 mt-auto px-5 sm:px-8 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-4">
         <div className="max-w-2xl">
           <h3 className="font-display text-2xl sm:text-3xl tracking-[0.14em] text-[#faf0da]">
             {active.title}
@@ -375,7 +389,7 @@ export function GalleryModal() {
           <p className="font-lore italic text-lg text-[#e0d2b8]/90 mt-1">{active.caption}</p>
         </div>
 
-        <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-thin">
+        <div className="flex items-center gap-2.5 overflow-x-auto touch-pan-x no-scrollbar pb-1">
           {GALLERY_BACKDROPS.map((bg, i) => (
             <button
               key={bg.id}

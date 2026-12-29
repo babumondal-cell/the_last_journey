@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LANDMARKS, getTerrainHeight } from '../../data/worldLayout';
 import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { GLTFProp } from '../../systems/ModelAssets';
+import { getTiledTextureSet } from '../../systems/TextureLibrary';
 import { registerBoxCollider, registerCircleCollider, removeCollidersByPrefix } from '../../utils/collisionWorld';
 import { interactableRegistry, playerRuntime } from '../../utils/playerState';
 import { WoodenFenceRow } from './BuildingKit';
@@ -18,6 +19,8 @@ export function FamilyHouse() {
   const openedPorchChest = useGameStore((s) => s.openedChests.includes('homestead_chest'));
   const openChest = useGameStore((s) => s.openChest);
   const lidRef = useRef<THREE.Mesh>(null);
+  const doorPivotRef = useRef<THREE.Group>(null);
+  const oakTex = useMemo(() => getTiledTextureSet('oak_planks', 1, 1.5), []);
 
   useEffect(() => {
     removeCollidersByPrefix('fh_');
@@ -25,6 +28,7 @@ export function FamilyHouse() {
     registerBoxCollider('fh_main_house', LANDMARKS.familyHouse.x, LANDMARKS.familyHouse.z, 4.4, 5.2, -Math.PI * 0.52, -10, 18, null, 'building');
     registerCircleCollider('fh_lamp', 35.0, -4.4, 0.36, -10, 6, null, 'prop');
     registerCircleCollider('fh_stump', 34.2, -11.5, 0.72, -10, 5, null, 'prop');
+    registerBoxCollider('fh_chest', 36.2, -10.5, 0.58, 0.42, -Math.PI * 0.5, -10, 5, null, 'stall');
     registerBoxCollider('fh_fence_s', 41, 1.5, 7.2, 0.28, 0, -10, 5, null, 'fence');
     registerBoxCollider('fh_fence_n', 41, -18.5, 7.2, 0.28, 0, -10, 5, null, 'fence');
 
@@ -85,8 +89,12 @@ export function FamilyHouse() {
   }, [teleportTo, houseDoorOpen, toggleDoor, openedPorchChest, openChest]);
 
   useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
     if (lidRef.current) {
-      lidRef.current.rotation.x = THREE.MathUtils.lerp(lidRef.current.rotation.x, openedPorchChest ? -1.4 : 0, Math.min(rawDelta, 0.05) * 6);
+      lidRef.current.rotation.x = THREE.MathUtils.lerp(lidRef.current.rotation.x, openedPorchChest ? -1.4 : 0, dt * 6);
+    }
+    if (doorPivotRef.current) {
+      doorPivotRef.current.rotation.y = THREE.MathUtils.lerp(doorPivotRef.current.rotation.y, houseDoorOpen ? -1.48 : 0, dt * 5.2);
     }
   });
 
@@ -105,6 +113,37 @@ export function FamilyHouse() {
         plasterTint="#999280"
         uvScale={0.28}
       />
+
+      {/* Visible hinged timber front door aligned to Mercer Homestead doorway */}
+      <group position={[36.7, baseY + 0.05, -6.2]} rotation={[0, -Math.PI * 0.52, 0]}>
+        <mesh position={[-0.74, 1.18, 0]} castShadow>
+          <boxGeometry args={[0.16, 2.38, 0.22]} />
+          <meshStandardMaterial color="#3b291a" roughness={0.94} />
+        </mesh>
+        <mesh position={[0.74, 1.18, 0]} castShadow>
+          <boxGeometry args={[0.16, 2.38, 0.22]} />
+          <meshStandardMaterial color="#3b291a" roughness={0.94} />
+        </mesh>
+        <mesh position={[0, 2.34, 0]} castShadow>
+          <boxGeometry args={[1.64, 0.18, 0.24]} />
+          <meshStandardMaterial color="#3b291a" roughness={0.94} />
+        </mesh>
+        <group ref={doorPivotRef} position={[-0.64, 1.14, 0.02]}>
+          <mesh position={[0.64, 0, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.28, 2.24, 0.1]} />
+            <meshStandardMaterial
+              map={oakTex.map}
+              normalMap={oakTex.normalMap}
+              roughness={0.9}
+              color="#5f432b"
+            />
+          </mesh>
+          <mesh position={[1.08, 0, 0.08]}>
+            <sphereGeometry args={[0.055, 8, 8]} />
+            <meshStandardMaterial color="#a98a4f" metalness={0.75} roughness={0.35} />
+          </mesh>
+        </group>
+      </group>
 
       {/* Overgrown garden clutter using real Poly Haven CC0 photogrammetry assets */}
       <GLTFProp model="barrel" position={[37.2, getTerrainHeight(37.2, -3.2), -3.2]} scale={0.92} />

@@ -424,14 +424,6 @@
         "license": "CC0 1.0"
       },
       {
-        "id": "elias_ranger",
-        "category": "characters",
-        "file": "/assets/characters/elias_ranger.glb",
-        "bytes": 287268,
-        "source": "Quaternius RPG Characters via codelove.in (ranger.glb)",
-        "license": "CC0 1.0"
-      },
-      {
         "id": "elder_rowan_cleric",
         "category": "characters",
         "file": "/assets/characters/elder_rowan_cleric.glb",
@@ -696,14 +688,6 @@
         "license": "CC0 1.0"
       },
       {
-        "id": "elias_human",
-        "category": "characters",
-        "file": "/assets/characters/elias_human.glb",
-        "bytes": 2349340,
-        "source": "Three.js examples Soldier.glb (re-textured diffuse for medieval ranger palette)",
-        "license": "MIT License (Three.js examples)"
-      },
-      {
         "id": "elias_traveler",
         "category": "characters",
         "file": "/assets/characters/elias_traveler.glb",
@@ -800,6 +784,20 @@
         "license": "Original / Project-owned"
       },
       {
+        "id": "sizzle",
+        "file": "/assets/audio/sizzle.mp3",
+        "bytes": 4850,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "splash",
+        "file": "/assets/audio/splash.mp3",
+        "bytes": 4223,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
         "id": "step_grass",
         "file": "/assets/audio/step_grass.mp3",
         "bytes": 2133,
@@ -817,6 +815,20 @@
         "id": "step_wood",
         "file": "/assets/audio/step_wood.mp3",
         "bytes": 2133,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "swim",
+        "file": "/assets/audio/swim.mp3",
+        "bytes": 5895,
+        "source": "Original procedural synthesis (Python DSP + ffmpeg)",
+        "license": "Original / Project-owned"
+      },
+      {
+        "id": "underwater",
+        "file": "/assets/audio/underwater.mp3",
+        "bytes": 56677,
         "source": "Original procedural synthesis (Python DSP + ffmpeg)",
         "license": "Original / Project-owned"
       },

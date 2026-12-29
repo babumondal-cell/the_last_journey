@@ -14,6 +14,7 @@ import {
   getWalkSurfaceHeight,
 } from '../../data/worldLayout';
 import { useGameStore } from '../../store/useGameStore';
+import { useLoadingStore } from '../../store/useLoadingStore';
 import { audioManager } from '../../systems/AudioManager';
 import {
   classifyWaterState,
@@ -125,9 +126,11 @@ export function PlayerController() {
   const setLightingPreset = useGameStore((s) => s.setLightingPreset);
   const markBridgeCrossed = useGameStore((s) => s.markBridgeCrossed);
   const setFpsEstimate = useGameStore((s) => s.setFpsEstimate);
+  const loadingVisible = useLoadingStore((s) => s.visible);
 
   const uiBlocked =
     phase !== 'playing' ||
+    loadingVisible ||
     Boolean(activeDocumentId) ||
     Boolean(activeDialogueId) ||
     showSettings ||
@@ -209,9 +212,9 @@ export function PlayerController() {
     clearTeleport();
   }, [teleportRequest, clearTeleport, setCurrentZone, setLightingPreset]);
 
-  // GSAP cinematic intro sweep behind Elias
+  // GSAP cinematic intro sweep behind Elias (waits until loading screen finishes fading out!)
   useEffect(() => {
-    if (!introCutsceneActive || phase !== 'playing') return;
+    if (!introCutsceneActive || phase !== 'playing' || loadingVisible) return;
     const proxy = { progress: 0 };
     const startPos = new THREE.Vector3(playerRuntime.x - 9, playerRuntime.y + 8.5, playerRuntime.z + 14);
     const tween = gsap.to(proxy, {
@@ -231,7 +234,7 @@ export function PlayerController() {
     return () => {
       tween.kill();
     };
-  }, [introCutsceneActive, phase, camera, setIntroCutsceneActive]);
+  }, [introCutsceneActive, phase, loadingVisible, camera, setIntroCutsceneActive]);
 
   // Keyboard & mouse orbit / wheel listeners
   useEffect(() => {
@@ -239,7 +242,7 @@ export function PlayerController() {
       const code = e.code;
       keysRef.current[code] = true;
       const s = useGameStore.getState();
-      if (s.phase !== 'playing') return;
+      if (s.phase !== 'playing' || useLoadingStore.getState().visible) return;
 
       if (code === 'KeyE' && !s.activeDialogueId && !s.activeDocumentId) {
         if (s.isSittingAtFire) {
@@ -293,7 +296,7 @@ export function PlayerController() {
     const dom = gl.domElement;
     const onPointerDown = (e: PointerEvent) => {
       audioManager.unlock();
-      if (useGameStore.getState().phase !== 'playing') return;
+      if (useGameStore.getState().phase !== 'playing' || useLoadingStore.getState().visible) return;
       draggingRef.current = true;
       lastMouseRef.current = { x: e.clientX, y: e.clientY };
     };
@@ -301,7 +304,7 @@ export function PlayerController() {
       draggingRef.current = false;
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (useGameStore.getState().phase !== 'playing') return;
+      if (useGameStore.getState().phase !== 'playing' || useLoadingStore.getState().visible) return;
       if (document.pointerLockElement === dom) {
         playerRuntime.camYaw -= e.movementX * 0.004;
         playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + e.movementY * 0.0032, -0.2, 0.98);

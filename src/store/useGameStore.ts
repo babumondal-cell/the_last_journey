@@ -55,6 +55,17 @@ export function hasSavedGame(): boolean {
   }
 }
 
+export function getSavedZone(): ZoneId {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return 'mountain_road';
+    const d = JSON.parse(raw);
+    return (d?.currentZone as ZoneId) ?? 'mountain_road';
+  } catch {
+    return 'mountain_road';
+  }
+}
+
 interface GameState {
   phase: GamePhase;
   currentZone: ZoneId;

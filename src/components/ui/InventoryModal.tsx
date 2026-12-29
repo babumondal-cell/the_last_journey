@@ -1,5 +1,5 @@
 import { BookOpen, Compass, Heart, Key, Package, Save, Sparkles, Upload, X } from 'lucide-react';
-import { useGameStore } from '../../store/useGameStore';
+import { hasSavedGame, useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { playerRuntime } from '../../utils/playerState';
 
@@ -126,8 +126,11 @@ export function InventoryModal() {
             </button>
             <button
               onClick={() => {
+                if (!hasSavedGame()) {
+                  pushToast('No Saved Game', 'Save your journey first using F5 or Save Game.');
+                  return;
+                }
                 if (loadGame()) toggleInventory(false);
-                else pushToast('No Saved Game', 'Save your journey first using F5 or Save Game.');
               }}
               className="flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-sm border border-white/20 hover:border-[#d6b16a]/55 text-xs uppercase tracking-[0.14em] text-[#e0d4bc] transition"
             >

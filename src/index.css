@@ -89,6 +89,21 @@
   100% { opacity: 0; letter-spacing: 0.3em; transform: translateY(-4px); }
 }
 
+@keyframes fogDrift {
+  0% { transform: translate3d(-4%, 0, 0) scale(1.06); opacity: 0.24; }
+  50% { transform: translate3d(4%, -2%, 0) scale(1.1); opacity: 0.38; }
+  100% { transform: translate3d(-4%, 0, 0) scale(1.06); opacity: 0.24; }
+}
+
+.loading-fog-band {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 70% 45% at 25% 78%, rgba(196, 188, 166, 0.16) 0%, transparent 70%),
+    radial-gradient(ellipse 65% 42% at 78% 72%, rgba(145, 162, 166, 0.14) 0%, transparent 68%);
+  animation: fogDrift 16s ease-in-out infinite;
+}
+
 .ken-burns {
   animation: kenBurnsSlow 28s ease-in-out infinite;
 }

@@ -15,10 +15,10 @@ class AudioManagerImpl {
   private lastStepTime = 0;
 
   init() {
-    if (this.initialized) return;
     this.initialized = true;
     const loopFiles: LoopKey[] = ['wind', 'river', 'birds', 'fireplace', 'rain', 'ruins', 'village', 'music', 'underwater'];
     for (const k of loopFiles) {
+      if (this.loops[k]) continue;
       this.loops[k] = new Howl({
         src: [`/assets/audio/${k}.mp3`],
         loop: true,
@@ -30,6 +30,7 @@ class AudioManagerImpl {
     }
     const sfxFiles: SfxKey[] = ['step_grass', 'step_stone', 'step_wood', 'door', 'parchment', 'chime', 'rune', 'splash', 'swim', 'sizzle'];
     for (const k of sfxFiles) {
+      if (this.sfx[k]) continue;
       this.sfx[k] = new Howl({
         src: [`/assets/audio/${k}.mp3`],
         loop: false,
@@ -37,6 +38,50 @@ class AudioManagerImpl {
         preload: true,
       });
     }
+  }
+
+  // Real preload tracking for immediate loops & SFX (safe against duplicates and blocked codecs)
+  preloadEssential(loops: LoopKey[], sfxKeys: SfxKey[]): Promise<void> {
+    const waiters: Promise<void>[] = [];
+    const track = (howl: Howl) => {
+      if (howl.state() === 'loaded') return;
+      waiters.push(
+        new Promise<void>((resolve) => {
+          const timer = window.setTimeout(resolve, 4000);
+          const done = () => {
+            window.clearTimeout(timer);
+            resolve();
+          };
+          howl.once('load', done);
+          howl.once('loaderror', done);
+        })
+      );
+    };
+
+    for (const k of loops) {
+      if (!this.loops[k]) {
+        this.loops[k] = new Howl({
+          src: [`/assets/audio/${k}.mp3`],
+          loop: true,
+          volume: 0,
+          preload: true,
+          html5: false,
+        });
+      }
+      track(this.loops[k]!);
+    }
+    for (const k of sfxKeys) {
+      if (!this.sfx[k]) {
+        this.sfx[k] = new Howl({
+          src: [`/assets/audio/${k}.mp3`],
+          loop: false,
+          volume: this.sfxVol,
+          preload: true,
+        });
+      }
+      track(this.sfx[k]!);
+    }
+    return Promise.all(waiters).then(() => undefined);
   }
 
   unlock() {

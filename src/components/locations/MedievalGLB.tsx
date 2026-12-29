@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
-import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { MODEL_PATHS, type PropModelKey } from '../../systems/ModelAssets';
+import { MODEL_PATHS, useCachedGLTF, type PropModelKey } from '../../systems/ModelAssets';
 import { createPBRMaterial } from '../../systems/TextureLibrary';
 
 // Generates crisp physical-meter box-projected UVs for geometries lacking UVs
@@ -123,7 +122,7 @@ export function MedievalGLBBuilding({
   castShadow?: boolean;
   receiveShadow?: boolean;
 }) {
-  const { scene } = useGLTF(MODEL_PATHS[model]);
+  const { scene } = useCachedGLTF(MODEL_PATHS[model]);
 
   const { builtScene, normScale, offsetY } = useMemo(() => {
     const clone = scene.clone(true);

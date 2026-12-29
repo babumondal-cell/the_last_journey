@@ -13,6 +13,7 @@ import {
 } from '../../data/worldLayout';
 import { useGameStore } from '../../store/useGameStore';
 import { InstancedGLTFScatter, type InstanceTransform } from '../../systems/ModelAssets';
+import { getOrStartTexture } from '../../systems/LoadingManager';
 import { registerCircleCollider, removeCollidersByPrefix } from '../../utils/collisionWorld';
 
 function createRng(seed: number) {
@@ -255,30 +256,14 @@ export function VegetationSystem() {
     []
   );
 
-  // Load real scanned bark PBR + alpha-cutout broadleaf, spruce & meadow grass cards
+  // Load real scanned bark PBR + alpha-cutout broadleaf, spruce & meadow grass cards via shared LoadingManager cache
   const { barkMap, barkNrm, oakLeafMap, oakLeafNrm, spruceMap, meadowGrassMap } = useMemo(() => {
-    const tl = new THREE.TextureLoader();
-    const bm = tl.load('/assets/textures/foliage/tree_bark.jpg');
-    bm.colorSpace = THREE.SRGBColorSpace;
-    bm.wrapS = bm.wrapT = THREE.RepeatWrapping;
-    bm.repeat.set(1, 2.5);
-
-    const bn = tl.load('/assets/textures/foliage/tree_bark_nrm.jpg');
-    bn.wrapS = bn.wrapT = THREE.RepeatWrapping;
-    bn.repeat.set(1, 2.5);
-
-    const olm = tl.load('/assets/textures/foliage/oak_branch_a.png');
-    olm.colorSpace = THREE.SRGBColorSpace;
-    olm.anisotropy = 4;
-
-    const oln = tl.load('/assets/textures/foliage/oak_branch_a_nrm.jpg');
-
-    const spm = tl.load('/assets/textures/foliage/spruce_bough_a.png');
-    spm.colorSpace = THREE.SRGBColorSpace;
-    spm.anisotropy = 4;
-
-    const mgm = tl.load('/assets/textures/foliage/meadow_grass.png');
-    mgm.colorSpace = THREE.SRGBColorSpace;
+    const bm = getOrStartTexture('/assets/textures/foliage/tree_bark.jpg', { srgb: true, wrap: true, repeatX: 1, repeatY: 2.5 });
+    const bn = getOrStartTexture('/assets/textures/foliage/tree_bark_nrm.jpg', { srgb: false, wrap: true, repeatX: 1, repeatY: 2.5 });
+    const olm = getOrStartTexture('/assets/textures/foliage/oak_branch_a.png', { srgb: true, anisotropy: 4 });
+    const oln = getOrStartTexture('/assets/textures/foliage/oak_branch_a_nrm.jpg', { srgb: false });
+    const spm = getOrStartTexture('/assets/textures/foliage/spruce_bough_a.png', { srgb: true, anisotropy: 4 });
+    const mgm = getOrStartTexture('/assets/textures/foliage/meadow_grass.png', { srgb: true });
 
     return { barkMap: bm, barkNrm: bn, oakLeafMap: olm, oakLeafNrm: oln, spruceMap: spm, meadowGrassMap: mgm };
   }, []);

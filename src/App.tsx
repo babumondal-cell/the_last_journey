@@ -3,12 +3,12 @@ import { GameWorld } from './GameWorld';
 import { DialogueModal, DocumentModal } from './components/ui/DocumentAndDialogueModals';
 import { HUD } from './components/ui/HUD';
 import { InventoryModal } from './components/ui/InventoryModal';
+import { LoadingScreen } from './components/ui/LoadingScreen';
 import { MobileControls } from './components/ui/MobileControls';
 import { GalleryModal, MapModal, SettingsModal } from './components/ui/SettingsGalleryMapModals';
 import { TitleScreen } from './components/ui/TitleScreen';
 import { useGameStore } from './store/useGameStore';
 import { audioManager } from './systems/AudioManager';
-import { preloadCoreModels } from './systems/ModelAssets';
 
 class CanvasErrorBoundary extends Component<
   { children: ReactNode },
@@ -51,10 +51,6 @@ export function App() {
   const muted = useGameStore((s) => s.muted);
 
   useEffect(() => {
-    preloadCoreModels();
-  }, []);
-
-  useEffect(() => {
     audioManager.setSettings(musicVolume, ambienceVolume, sfxVolume, muted);
   }, [musicVolume, ambienceVolume, sfxVolume, muted]);
 
@@ -74,6 +70,7 @@ export function App() {
       <InventoryModal />
       <MapModal />
       <SettingsModal />
+      <LoadingScreen />
     </div>
   );
 }

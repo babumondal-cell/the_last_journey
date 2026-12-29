@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getOrStartTexture } from './LoadingManager';
 
 export type TextureSetId =
   | 'grass_ground'
@@ -21,7 +22,6 @@ export interface PBRTextureSet {
   armMap: THREE.Texture;
 }
 
-const loader = new THREE.TextureLoader();
 const setCache = new Map<TextureSetId, PBRTextureSet>();
 const clonedCache = new Map<string, PBRTextureSet>();
 
@@ -42,9 +42,9 @@ export function loadTextureSet(id: TextureSetId): PBRTextureSet {
   const cached = setCache.get(id);
   if (cached) return cached;
   const base = `/assets/textures/${id}`;
-  const map = configureTex(loader.load(`${base}/albedo.jpg`), true);
-  const normalMap = configureTex(loader.load(`${base}/normal.jpg`), false);
-  const armMap = configureTex(loader.load(`${base}/arm.jpg`), false);
+  const map = configureTex(getOrStartTexture(`${base}/albedo.jpg`, { srgb: true, wrap: true }), true);
+  const normalMap = configureTex(getOrStartTexture(`${base}/normal.jpg`, { srgb: false, wrap: true }), false);
+  const armMap = configureTex(getOrStartTexture(`${base}/arm.jpg`, { srgb: false, wrap: true }), false);
   const bundle = { map, normalMap, armMap };
   setCache.set(id, bundle);
   return bundle;

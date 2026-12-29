@@ -3,7 +3,8 @@ import { Home, MapPin, RotateCcw, X } from 'lucide-react';
 import { GALLERY_BACKDROPS } from '../../data/gameData';
 import { LIGHTING_PRESETS, QUALITY_PROFILES } from '../../data/lightingPresets';
 import { ZONE_METADATA, type LightingPresetId, type QualityId, type WeatherId, type ZoneId } from '../../data/worldLayout';
-import { useGameStore } from '../../store/useGameStore';
+import { getSavedZone, hasSavedGame, useGameStore } from '../../store/useGameStore';
+import { runSceneLoad } from '../../systems/LoadingManager';
 import { playerRuntime } from '../../utils/playerState';
 
 export function SettingsModal() {
@@ -286,8 +287,18 @@ export function SettingsModal() {
               </button>
               <button
                 onClick={() => {
-                  if (loadGame()) toggleSettings(false);
-                  else pushToast('No Saved Game', 'Save your journey first using F5 or the Save button.');
+                  if (!hasSavedGame()) {
+                    pushToast('No Saved Game', 'Save your journey first using F5 or the Save button.');
+                    return;
+                  }
+                  toggleSettings(false);
+                  if (phase === 'title') {
+                    void runSceneLoad('enter_game', getSavedZone(), () => {
+                      loadGame();
+                    });
+                  } else {
+                    loadGame();
+                  }
                 }}
                 className="px-3.5 py-2 min-h-[40px] rounded-sm border border-white/20 hover:border-[#d6b16a]/50 text-[11px] uppercase tracking-[0.14em] text-[#d6c8b0] transition"
               >

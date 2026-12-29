@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useGameStore } from '../../store/useGameStore';
+import { useLoadingStore } from '../../store/useLoadingStore';
 import { mobileInput, resetMobileInput } from '../../utils/mobileInput';
 import { interactableRegistry, playerRuntime } from '../../utils/playerState';
 
@@ -196,11 +197,13 @@ export function MobileControls() {
   const showGallery = useGameStore((s) => s.showGallery);
   const showMap = useGameStore((s) => s.showMap);
   const showInventory = useGameStore((s) => s.showInventory);
+  const loadingVisible = useLoadingStore((s) => s.visible);
 
   const [runLatched, setRunLatched] = useState(false);
 
   const shouldShow =
     phase === 'playing' &&
+    !loadingVisible &&
     !activeDocumentId &&
     !activeDialogueId &&
     !showSettings &&

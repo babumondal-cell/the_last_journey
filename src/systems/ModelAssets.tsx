@@ -1,6 +1,18 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
+import { getCachedGLTF, loadGLTFAsync } from './LoadingManager';
+
+// Reads GLTF synchronously from LoadingManager cache (zero duplicate downloads or parses!).
+// Throws loading promise under React Suspense if a component ever mounts uncached.
+export function useCachedGLTF(url: string): GLTF {
+  const cached = getCachedGLTF(url);
+  if (!cached) {
+    throw loadGLTFAsync(url);
+  }
+  return cached;
+}
 
 export const MODEL_PATHS = {
   // Props (Poly Haven CC0)
@@ -76,7 +88,7 @@ export function GLTFProp({
   castShadow = true,
   receiveShadow = true,
 }: PropProps) {
-  const { scene } = useGLTF(MODEL_PATHS[model]);
+  const { scene } = useCachedGLTF(MODEL_PATHS[model]);
   const cloned = useMemo(() => {
     const c = scene.clone(true);
     c.traverse((child) => {
@@ -128,7 +140,7 @@ export function InstancedGLTFScatter({
   alphaTest?: number;
   tintColor?: string;
 }) {
-  const { scene } = useGLTF(MODEL_PATHS[model]);
+  const { scene } = useCachedGLTF(MODEL_PATHS[model]);
 
   const parts = useMemo(() => {
     const extracted: Array<{ geometry: THREE.BufferGeometry; material: THREE.Material }> = [];

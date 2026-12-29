@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { SkeletonUtils } from 'three-stdlib';
-import { MODEL_PATHS } from '../../systems/ModelAssets';
+import { MODEL_PATHS, useCachedGLTF } from '../../systems/ModelAssets';
 import { playerRuntime, type PlayerAnimState } from '../../utils/playerState';
 
 // Retargets Mixamo Soldier.glb clips safely onto Elias's RPM skeleton for torso/head breathing only.
@@ -99,8 +99,8 @@ export function EliasTraveler({
   const cloakRef = useRef<THREE.Mesh>(null);
   const lanternLightRef = useRef<THREE.PointLight>(null);
 
-  const { scene: eliasScene } = useGLTF(MODEL_PATHS.elias);
-  const { animations: mixamoAnims } = useGLTF(MODEL_PATHS.mixamoLocomotion);
+  const { scene: eliasScene } = useCachedGLTF(MODEL_PATHS.elias);
+  const { animations: mixamoAnims } = useCachedGLTF(MODEL_PATHS.mixamoLocomotion);
 
   const retargetedClips = useMemo(() => retargetMixamoClips(mixamoAnims), [mixamoAnims]);
 
@@ -544,7 +544,7 @@ export function HumanoidNPC({
   tintColor?: string;
 }) {
   const ref = useRef<THREE.Group>(null);
-  const { scene, animations } = useGLTF(MODEL_PATHS[model]);
+  const { scene, animations } = useCachedGLTF(MODEL_PATHS[model]);
   const { clonedScene, normScale, offsetY } = useMemo(() => {
     const clone = SkeletonUtils.clone(scene);
     clone.traverse((child) => {

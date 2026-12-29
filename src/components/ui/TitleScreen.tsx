@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { History, Image as ImageIcon, Play, SlidersHorizontal } from 'lucide-react';
 import { GALLERY_BACKDROPS } from '../../data/gameData';
-import { hasSavedGame, useGameStore } from '../../store/useGameStore';
+import { getSavedZone, hasSavedGame, useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
+import { runSceneLoad } from '../../systems/LoadingManager';
 
 export function TitleScreen() {
   const titleSlideIndex = useGameStore((s) => s.titleSlideIndex);
@@ -120,7 +121,9 @@ export function TitleScreen() {
             onClick={() => {
               audioManager.unlock();
               audioManager.playSfx('chime', 0.6);
-              startGame(true);
+              void runSceneLoad('enter_game', 'mountain_road', () => {
+                startGame(true);
+              });
             }}
             className="group flex items-center gap-3 px-8 sm:px-9 py-3.5 min-h-[44px] rounded-sm font-display text-sm tracking-[0.24em] uppercase border border-[#d6b16a]/75 bg-[#d6b16a]/18 hover:bg-[#d6b16a]/32 text-[#faf1de] transition-all duration-300 shadow-[0_12px_36px_rgba(0,0,0,0.6)]"
           >
@@ -133,7 +136,10 @@ export function TitleScreen() {
               onClick={() => {
                 audioManager.unlock();
                 audioManager.playSfx('chime', 0.55);
-                if (!loadGame()) startGame(false);
+                const savedZone = getSavedZone();
+                void runSceneLoad('enter_game', savedZone, () => {
+                  if (!loadGame()) startGame(false);
+                });
               }}
               className="flex items-center gap-2.5 px-6 py-3.5 min-h-[44px] rounded-sm font-display text-xs tracking-[0.2em] uppercase border border-[#d6b16a]/55 bg-[#1a1610]/70 hover:bg-[#d6b16a]/22 text-[#f4e8ce] transition"
             >

@@ -4,6 +4,7 @@ import { Environment } from '@react-three/drei';
 import * as THREE from 'three';
 import { LIGHTING_PRESETS, QUALITY_PROFILES } from '../../data/lightingPresets';
 import { useGameStore } from '../../store/useGameStore';
+import { getCachedHDRI } from '../../systems/LoadingManager';
 import { playerRuntime } from '../../utils/playerState';
 
 // Smooth atmospheric sky gradient dome with sun glow halo
@@ -179,11 +180,18 @@ export function LightingSystem() {
     <>
       <fog ref={fogRef} attach="fog" args={[preset.fogColor, preset.fogNear, preset.fogFar]} />
 
-      {/* Local HDRI Environment Reflections (polyhaven CC0 1k) */}
-      <Environment
-        files={preset.hdri}
-        environmentIntensity={isInterior ? 0.18 : preset.envIntensity}
-      />
+      {/* Local HDRI Environment Reflections (reuses LoadingManager cache — zero duplicate fetch!) */}
+      {getCachedHDRI(preset.hdri) ? (
+        <Environment
+          map={getCachedHDRI(preset.hdri)!}
+          environmentIntensity={isInterior ? 0.18 : preset.envIntensity}
+        />
+      ) : (
+        <Environment
+          files={preset.hdri}
+          environmentIntensity={isInterior ? 0.18 : preset.envIntensity}
+        />
+      )}
 
       {/* Atmospheric gradient sky dome */}
       {!isInterior && (

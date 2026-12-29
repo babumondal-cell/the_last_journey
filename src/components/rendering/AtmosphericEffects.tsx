@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { QUALITY_PROFILES } from '../../data/lightingPresets';
 import { useGameStore } from '../../store/useGameStore';
+import { getOrStartTexture } from '../../systems/LoadingManager';
 import { createSoftGlowTexture } from '../../systems/TextureLibrary';
 import { playerRuntime } from '../../utils/playerState';
 
@@ -260,10 +261,8 @@ function HorizonBackdropRing() {
   );
 
   const materials = useMemo(() => {
-    const tl = new THREE.TextureLoader();
     return vistas.map((v) => {
-      const tex = tl.load(v.file);
-      tex.colorSpace = THREE.SRGBColorSpace;
+      const tex = getOrStartTexture(v.file, { srgb: true, wrap: false });
       return new THREE.ShaderMaterial({
         vertexShader: VISTA_VERT,
         fragmentShader: VISTA_FRAG,
@@ -282,7 +281,7 @@ function HorizonBackdropRing() {
   useEffect(() => {
     return () => {
       materials.forEach((m) => {
-        m.uniforms.uMap.value?.dispose();
+        // Keep shared cached vista textures alive across interior/outdoor transitions
         m.dispose();
       });
     };

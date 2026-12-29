@@ -3,9 +3,11 @@ import { Canvas } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import * as THREE from 'three';
 import { useGameStore } from './store/useGameStore';
+import { useLoadingStore } from './store/useLoadingStore';
 import { AtmosphericEffects } from './components/rendering/AtmosphericEffects';
 import { LightingSystem } from './components/rendering/LightingSystem';
 import { PostProcessing } from './components/rendering/PostProcessing';
+import { SceneWarmup } from './components/rendering/SceneWarmup';
 import { Terrain } from './components/world/Terrain';
 import { VegetationSystem } from './components/world/VegetationSystem';
 import { WaterSystem } from './components/world/WaterSystem';
@@ -18,9 +20,16 @@ import { PlayerController } from './components/character/PlayerController';
 
 function SceneContent() {
   const currentZone = useGameStore((s) => s.currentZone);
+  const worldBooted = useLoadingStore((s) => s.worldBooted);
+  const assetsReady = useLoadingStore((s) => s.assetsReady);
   const isTavern = currentZone === 'tavern_interior';
   const isHouse = currentZone === 'house_interior';
   const isInterior = isTavern || isHouse;
+
+  // Do not mount 3D meshes until LoadingManager has cached all required resources!
+  if (!worldBooted && !assetsReady) {
+    return null;
+  }
 
   return (
     <>
@@ -56,6 +65,7 @@ function SceneContent() {
 
       <AtmosphericEffects />
       <PostProcessing />
+      <SceneWarmup />
     </>
   );
 }

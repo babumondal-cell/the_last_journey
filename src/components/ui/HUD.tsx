@@ -137,6 +137,8 @@ export function HUD() {
   const lightingPreset = useGameStore((s) => s.lightingPreset);
   const isTouchDevice = useGameStore((s) => s.isTouchDevice);
   const touchControlsMode = useGameStore((s) => s.touchControlsMode);
+  const nearFishSpotId = useGameStore((s) => s.nearFishSpotId);
+  const fishingPhase = useGameStore((s) => s.fishingPhase);
   const showTouchUI = touchControlsMode === 'on' || (touchControlsMode === 'auto' && isTouchDevice);
 
   useEffect(() => {
@@ -295,7 +297,11 @@ export function HUD() {
       {/* Bottom Row: Toast + Interact Prompt + Subtle control legend */}
       <div className="flex flex-col items-center gap-3">
         {toast && (
-          <div className="glass-panel px-5 py-2.5 rounded-sm border-[#e2be73]/55 text-center animate-fade-up">
+          <div
+            className={`glass-panel px-5 py-2.5 rounded-sm border-[#e2be73]/55 text-center animate-fade-up ${
+              nearFishSpotId || fishingPhase !== 'idle' ? 'mb-20 sm:mb-20' : ''
+            }`}
+          >
             <div className="font-display text-xs tracking-[0.22em] uppercase text-[#e6c57a]">
               {toast.title}
             </div>
@@ -322,6 +328,8 @@ export function HUD() {
             <span>Space Jump/Surface</span>
             <span>Ctrl Dive</span>
             <span>E Interact</span>
+            <span>F Fish</span>
+            <span>N Net</span>
             <span>I Satchel</span>
             <span>L Letter</span>
             <span>M Map</span>

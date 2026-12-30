@@ -6,8 +6,10 @@ import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { GLTFProp } from '../../systems/ModelAssets';
 import { getTiledTextureSet } from '../../systems/TextureLibrary';
+import { getOrStartTexture } from '../../systems/LoadingManager';
 import { registerBoxCollider, registerCircleCollider, removeCollidersByPrefix } from '../../utils/collisionWorld';
 import { interactableRegistry, playerRuntime } from '../../utils/playerState';
+import { LowPolyBarkStump, MedievalLampPost } from '../rendering/ProximityLights';
 import { WoodenFenceRow } from './BuildingKit';
 import { MedievalGLBBuilding } from './MedievalGLB';
 
@@ -21,6 +23,8 @@ export function FamilyHouse() {
   const lidRef = useRef<THREE.Mesh>(null);
   const doorPivotRef = useRef<THREE.Group>(null);
   const oakTex = useMemo(() => getTiledTextureSet('oak_planks', 1, 1.5), []);
+  const barkMap = useMemo(() => getOrStartTexture('/assets/textures/foliage/tree_bark.jpg', { srgb: true, wrap: true }), []);
+  const barkNrm = useMemo(() => getOrStartTexture('/assets/textures/foliage/tree_bark_nrm.jpg', { srgb: false, wrap: true }), []);
 
   useEffect(() => {
     removeCollidersByPrefix('fh_');
@@ -149,19 +153,12 @@ export function FamilyHouse() {
       <GLTFProp model="barrel" position={[37.2, getTerrainHeight(37.2, -3.2), -3.2]} scale={0.92} />
       <GLTFProp model="crate" position={[38.2, getTerrainHeight(38.2, -11.4), -11.4]} rotation={[0, 0.4, 0]} scale={0.82} />
       <GLTFProp model="bucket" position={[36.4, getTerrainHeight(36.4, -7.8), -7.8]} scale={0.95} />
-      <GLTFProp model="stump" position={[34.2, getTerrainHeight(34.2, -11.5), -11.5]} scale={1.1} />
+      <LowPolyBarkStump position={[34.2, getTerrainHeight(34.2, -11.5), -11.5]} scale={1.1} barkMap={barkMap} barkNrm={barkNrm} />
       <GLTFProp model="fern" position={[35.8, getTerrainHeight(35.8, -3.0), -3.0]} scale={1.3} castShadow={false} />
-      <GLTFProp model="shrub2" position={[37.5, getTerrainHeight(37.5, -12.6), -12.6]} scale={1.25} />
+      <GLTFProp model="shrub2" position={[37.5, getTerrainHeight(37.5, -12.6), -12.6]} scale={1.25} castShadow={false} />
 
-      {/* Poly Haven CC0 iron street lantern outside front door */}
-      <group position={[35.0, getTerrainHeight(35.0, -4.4), -4.4]}>
-        <GLTFProp model="streetLamp" scale={0.95} />
-        <mesh position={[0, 2.68, 0]}>
-          <sphereGeometry args={[0.14, 8, 8]} />
-          <meshStandardMaterial color="#ffd48a" emissive="#ff9933" emissiveIntensity={2.6} toneMapped={false} />
-        </mesh>
-        <pointLight position={[0, 2.75, 0]} color="#ffa64a" intensity={8.2} distance={15} decay={2} />
-      </group>
+      {/* Lightweight iron street lantern outside front door */}
+      <MedievalLampPost id="fh_lamp_v" position={[35.0, getTerrainHeight(35.0, -4.4), -4.4]} intensity={10} />
 
       {/* Abandoned porch chest */}
       <group position={[36.2, getTerrainHeight(36.2, -10.5), -10.5]} rotation={[0, -Math.PI * 0.5, 0]}>

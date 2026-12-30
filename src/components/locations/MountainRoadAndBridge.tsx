@@ -13,6 +13,7 @@ import { GLTFProp } from '../../systems/ModelAssets';
 import { createSignTexture, getTiledTextureSet } from '../../systems/TextureLibrary';
 import { registerBoxCollider, registerCircleCollider, removeCollidersByPrefix } from '../../utils/collisionWorld';
 import { interactableRegistry } from '../../utils/playerState';
+import { MedievalLampPost } from '../rendering/ProximityLights';
 
 export function MountainRoadAndBridge() {
   const openDocument = useGameStore((s) => s.openDocument);
@@ -87,14 +88,7 @@ export function MountainRoadAndBridge() {
       </group>
 
       {/* Opening roadside wrought-iron lantern guiding the eye down toward the glowing bridge */}
-      <group position={[-18, getTerrainHeight(-18, 69), 69]}>
-        <GLTFProp model="streetLamp" scale={0.95} />
-        <mesh position={[0, 2.68, 0]}>
-          <sphereGeometry args={[0.14, 8, 8]} />
-          <meshStandardMaterial color="#ffd48a" emissive="#ff9933" emissiveIntensity={2.6} toneMapped={false} />
-        </mesh>
-        <pointLight position={[0, 2.75, 0]} color="#ffa64a" intensity={7.5} distance={15} decay={2} />
-      </group>
+      <MedievalLampPost id="mb_road_lamp" position={[-18, getTerrainHeight(-18, 69), 69]} intensity={10} />
       <GLTFProp model="rockMoss1" position={[-20.5, getTerrainHeight(-20.5, 67) - 0.12, 67]} scale={1.45} />
       <GLTFProp model="dryBranches" position={[-27.5, getTerrainHeight(-27.5, 73), 73]} scale={1.1} />
 
@@ -185,22 +179,20 @@ export function MountainRoadAndBridge() {
               />
             </mesh>
             {/* Glowing wrought-iron lanterns flanking both bridge ends */}
-            <group position={[-BRIDGE_WIDTH / 2 + 0.28, BRIDGE_DECK_Y + 0.05, side * (BRIDGE_LENGTH * 0.44)]}>
-              <GLTFProp model="streetLamp" scale={0.82} />
-              <mesh position={[0, 2.3, 0]}>
-                <sphereGeometry args={[0.12, 8, 8]} />
-                <meshStandardMaterial color="#ffd48a" emissive="#ff9933" emissiveIntensity={2.6} toneMapped={false} />
-              </mesh>
-              <pointLight position={[0, 2.38, 0]} color="#ffa84d" intensity={8.2} distance={16} decay={2} />
-            </group>
-            <group position={[BRIDGE_WIDTH / 2 - 0.28, BRIDGE_DECK_Y + 0.05, side * (BRIDGE_LENGTH * 0.44)]}>
-              <GLTFProp model="streetLamp" scale={0.82} />
-              <mesh position={[0, 2.3, 0]}>
-                <sphereGeometry args={[0.12, 8, 8]} />
-                <meshStandardMaterial color="#ffd48a" emissive="#ff9933" emissiveIntensity={2.6} toneMapped={false} />
-              </mesh>
-              <pointLight position={[0, 2.38, 0]} color="#ffa84d" intensity={8.2} distance={16} decay={2} />
-            </group>
+            <MedievalLampPost
+              id={`mb_br_w_${side}`}
+              position={[-BRIDGE_WIDTH / 2 + 0.28, BRIDGE_DECK_Y + 0.05, side * (BRIDGE_LENGTH * 0.44)]}
+              scale={0.85}
+              intensity={10.5}
+              distance={18}
+            />
+            <MedievalLampPost
+              id={`mb_br_e_${side}`}
+              position={[BRIDGE_WIDTH / 2 - 0.28, BRIDGE_DECK_Y + 0.05, side * (BRIDGE_LENGTH * 0.44)]}
+              scale={0.85}
+              intensity={10.5}
+              distance={18}
+            />
           </group>
         ))}
       </group>

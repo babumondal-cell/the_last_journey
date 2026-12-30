@@ -1,4 +1,4 @@
-import { BookOpen, Compass, Heart, Key, Package, Save, Sparkles, Upload, X } from 'lucide-react';
+import { BookOpen, Compass, Fish, Heart, Key, Package, Save, Sparkles, Upload, X } from 'lucide-react';
 import { hasSavedGame, useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { playerRuntime } from '../../utils/playerState';
@@ -9,6 +9,8 @@ export function InventoryModal() {
   const inventory = useGameStore((s) => s.inventory);
   const health = useGameStore((s) => s.health);
   const quests = useGameStore((s) => s.quests);
+  const fishCaughtTotal = useGameStore((s) => s.fishCaughtTotal);
+  const caughtFishLog = useGameStore((s) => s.caughtFishLog);
   const openDocument = useGameStore((s) => s.openDocument);
   const saveGame = useGameStore((s) => s.saveGame);
   const loadGame = useGameStore((s) => s.loadGame);
@@ -21,6 +23,7 @@ export function InventoryModal() {
     if (kind === 'key') return <Key className="w-4 h-4 text-[#d8b16a]" />;
     if (kind === 'relic') return <Sparkles className="w-4 h-4 text-[#ffd27a]" />;
     if (kind === 'keepsake') return <Compass className="w-4 h-4 text-[#b8c4a8]" />;
+    if (kind === 'tool') return <Fish className="w-4 h-4 text-[#9cc6d1]" />;
     return <Package className="w-4 h-4 text-[#9fb898]" />;
   };
 
@@ -100,6 +103,26 @@ export function InventoryModal() {
                 </div>
               ))}
             </div>
+          </div>
+
+          <div>
+            <h3 className="font-display text-xs tracking-[0.22em] uppercase text-[#cbbda4] mb-2">
+              Angler’s Catch Log ({fishCaughtTotal} caught)
+            </h3>
+            {fishCaughtTotal === 0 ? (
+              <div className="text-[11px] text-[#c7b99e]/70">
+                Stand near Ravenbrook’s river and press <strong>F</strong> (Rod) or <strong>N</strong> (Net) to fish.
+              </div>
+            ) : (
+              <div className="space-y-1 text-[11px]">
+                {Object.entries(caughtFishLog).map(([id, rec]) => (
+                  <div key={id} className="flex justify-between text-[#e8dcc4]">
+                    <span>{rec.name} × {rec.count}</span>
+                    <span className="text-[#e6c57a]">Best {rec.bestKg.toFixed(2)} kg</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>

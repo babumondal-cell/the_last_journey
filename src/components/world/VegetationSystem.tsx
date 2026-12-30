@@ -25,8 +25,8 @@ function createRng(seed: number) {
 }
 
 // Create a gently arched, double-curved foliage card (NO flat rigid planes!)
-function createCurvedCard(width: number, height: number, droop = 0.22, cup = 0.16): THREE.BufferGeometry {
-  const geo = new THREE.PlaneGeometry(width, height, 3, 4);
+function createCurvedCard(width: number, height: number, droop = 0.24, cup = 0.2): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(width, height, 4, 5);
   geo.translate(0, height * 0.5, 0);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
@@ -34,11 +34,27 @@ function createCurvedCard(width: number, height: number, droop = 0.22, cup = 0.1
     const y = pos.getY(i);
     const v = y / height;
     const u = x / (width * 0.5);
-    const z = -droop * height * v * v + cup * width * (1 - u * u) * 0.35;
+    const z = -droop * height * v * v + cup * width * (1 - u * u) * 0.42;
     pos.setZ(i, z);
   }
   geo.computeVertexNormals();
   return geo;
+}
+
+// Blend foliage card vertex normals softly outward from the tree crown center (SpeedTree/Witcher 3 trick!)
+// Eliminates harsh flat-plane lighting flips so sunlight wraps organically around the entire tree canopy.
+function applyCrownNormals(geo: THREE.BufferGeometry, centerY: number, blend = 0.72) {
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const nrm = geo.attributes.normal as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.set(pos.getX(i), (pos.getY(i) - centerY) * 1.15 + 0.65, pos.getZ(i));
+    if (v.lengthSq() > 0.0001) v.normalize();
+    n.set(nrm.getX(i), nrm.getY(i), nrm.getZ(i)).lerp(v, blend).normalize();
+    nrm.setXYZ(i, n.x, n.y, n.z);
+  }
+  nrm.needsUpdate = true;
 }
 
 // Safely normalize attributes so mergeGeometries never rejects a geometry
@@ -46,9 +62,8 @@ function normGeo(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const out = g.index ? g.toNonIndexed() : g.clone();
   if (!out.attributes.normal) out.computeVertexNormals();
   if (!out.attributes.uv) {
-    out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((out.attributes.position.count) * 2), 2));
+    out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(out.attributes.position.count * 2), 2));
   }
-  // Keep only position, normal, uv so merges always succeed
   for (const key of Object.keys(out.attributes)) {
     if (key !== 'position' && key !== 'normal' && key !== 'uv') {
       out.deleteAttribute(key);
@@ -57,77 +72,111 @@ function normGeo(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return out;
 }
 
-function buildBranchSegment(
-  start: THREE.Vector3,
-  end: THREE.Vector3,
+// Smooth continuous tapered organic branch/trunk built along a CatmullRomCurve3 spline (zero cylinder kinks!)
+function buildSmoothSplineBranch(
+  points: THREE.Vector3[],
   rBottom: number,
   rTop: number,
-  radialSegs = 6
+  tubularSegs = 12,
+  radialSegs = 10,
+  rootFlare = 0
 ): THREE.BufferGeometry {
-  const dir = new THREE.Vector3().subVectors(end, start);
-  const len = dir.length();
-  const geo = new THREE.CylinderGeometry(rTop, rBottom, len, radialSegs, 1);
-  geo.translate(0, len * 0.5, 0);
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  const mat = new THREE.Matrix4().compose(start, q, new THREE.Vector3(1, 1, 1));
-  geo.applyMatrix4(mat);
+  const curve = new THREE.CatmullRomCurve3(points);
+  const geo = new THREE.TubeGeometry(curve, tubularSegs, 1, radialSegs, false);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const center = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  const stride = radialSegs + 1;
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const t = i / tubularSegs;
+    curve.getPointAt(t, center);
+    const flare = rootFlare > 0 ? Math.pow(Math.max(0, 1 - t * 4.5), 2) * rootFlare : 0;
+    const radius = THREE.MathUtils.lerp(rBottom, rTop, Math.pow(Math.max(0, t), 0.88)) + flare;
+    for (let j = 0; j < stride; j++) {
+      const idx = i * stride + j;
+      dir.set(pos.getX(idx) - center.x, pos.getY(idx) - center.y, pos.getZ(idx) - center.z);
+      if (dir.lengthSq() > 0.00001) {
+        dir.normalize().multiplyScalar(radius);
+        pos.setXYZ(idx, center.x + dir.x, center.y + dir.y, center.z + dir.z);
+      }
+    }
+  }
+  geo.computeVertexNormals();
   return normGeo(geo);
 }
 
-// Real branching Broadleaf Oak/Maple geometry: curved bark trunk + forked boughs + 18 layered leaf-branch cards
+// Smooth real branching Broadleaf Oak/Maple geometry: continuous curved trunk + flaring roots + forked spline boughs
 function buildOakArchetype(): { trunkGeo: THREE.BufferGeometry; foliageGeo: THREE.BufferGeometry } {
   const rng = createRng(9123);
   const trunkParts: THREE.BufferGeometry[] = [];
   const leafParts: THREE.BufferGeometry[] = [];
 
-  // Slightly gnarled multi-segment main trunk
-  const p0 = new THREE.Vector3(0, -0.25, 0);
-  const p1 = new THREE.Vector3(0.08, 1.5, -0.05);
-  const p2 = new THREE.Vector3(-0.06, 3.1, 0.08);
-  const p3 = new THREE.Vector3(0.04, 4.4, -0.04);
-  trunkParts.push(buildBranchSegment(p0, p1, 0.56, 0.40, 8));
-  trunkParts.push(buildBranchSegment(p1, p2, 0.40, 0.31, 7));
-  trunkParts.push(buildBranchSegment(p2, p3, 0.31, 0.22, 7));
+  // Continuous gnarled smooth oak trunk with natural buttress flare
+  trunkParts.push(
+    buildSmoothSplineBranch(
+      [
+        new THREE.Vector3(0, -0.78, 0),
+        new THREE.Vector3(0.1, 1.35, -0.06),
+        new THREE.Vector3(-0.08, 2.95, 0.09),
+        new THREE.Vector3(0.05, 4.55, -0.05),
+      ],
+      0.52,
+      0.21,
+      14,
+      12,
+      0.26
+    )
+  );
 
-  // Root flares
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.3;
-    const rs = new THREE.Vector3(Math.cos(a) * 0.2, 0.85, Math.sin(a) * 0.2);
-    const re = new THREE.Vector3(Math.cos(a) * 0.92, -0.35, Math.sin(a) * 0.92);
-    trunkParts.push(buildBranchSegment(re, rs, 0.24, 0.14, 5));
+  // 5 smooth curving buttress roots melting deeply into hillsides (zero floating bases!)
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.25;
+    trunkParts.push(
+      buildSmoothSplineBranch(
+        [
+          new THREE.Vector3(Math.cos(a) * 1.12, -0.72, Math.sin(a) * 1.12),
+          new THREE.Vector3(Math.cos(a) * 0.54, 0.12, Math.sin(a) * 0.54),
+          new THREE.Vector3(Math.cos(a) * 0.18, 0.92, Math.sin(a) * 0.18),
+        ],
+        0.19,
+        0.12,
+        8,
+        8
+      )
+    );
   }
 
-  // Primary spreading limbs & forked sub-boughs + alpha-cutout branch cards
-  const limbCount = 5;
+  // 6 smooth organically curving primary limbs & forked secondary boughs + soft curved leaf-branch cards
+  const limbCount = 6;
   for (let i = 0; i < limbCount; i++) {
-    const a = (i / limbCount) * Math.PI * 2 + (rng() - 0.5) * 0.4;
-    const startH = 2.6 + (i % 3) * 0.65;
-    const sPt = new THREE.Vector3(0, startH, 0);
-    const reach = 2.3 + rng() * 1.1;
-    const mid = new THREE.Vector3(Math.cos(a) * reach * 0.55, startH + 1.2 + rng() * 0.6, Math.sin(a) * reach * 0.55);
-    const tip = new THREE.Vector3(Math.cos(a) * reach, startH + 2.1 + rng() * 1.2, Math.sin(a) * reach);
-    trunkParts.push(buildBranchSegment(sPt, mid, 0.21, 0.13, 6));
-    trunkParts.push(buildBranchSegment(mid, tip, 0.13, 0.06, 5));
+    const a = (i / limbCount) * Math.PI * 2 + (rng() - 0.5) * 0.35;
+    const startH = 2.6 + (i % 3) * 0.6;
+    const reach = 2.4 + rng() * 1.05;
+    const p0 = new THREE.Vector3(0, startH, 0);
+    const mid = new THREE.Vector3(Math.cos(a) * reach * 0.55, startH + 1.25 + rng() * 0.55, Math.sin(a) * reach * 0.55);
+    const tip = new THREE.Vector3(Math.cos(a) * reach, startH + 2.15 + rng() * 1.1, Math.sin(a) * reach);
+    trunkParts.push(buildSmoothSplineBranch([p0, mid, tip], 0.21, 0.055, 10, 8));
 
-    // Forked sub-branch
-    const fa = a + (rng() > 0.5 ? 0.62 : -0.62);
+    // Forked secondary smooth curve
+    const fa = a + (rng() > 0.5 ? 0.58 : -0.58);
     const fTip = new THREE.Vector3(
-      mid.x + Math.cos(fa) * 1.45,
-      mid.y + 1.0 + rng() * 0.7,
-      mid.z + Math.sin(fa) * 1.45
+      mid.x + Math.cos(fa) * 1.5,
+      mid.y + 1.05 + rng() * 0.65,
+      mid.z + Math.sin(fa) * 1.5
     );
-    trunkParts.push(buildBranchSegment(mid, fTip, 0.11, 0.05, 5));
+    const fMid = mid.clone().lerp(fTip, 0.5).add(new THREE.Vector3(0, 0.25, 0));
+    trunkParts.push(buildSmoothSplineBranch([mid, fMid, fTip], 0.12, 0.04, 8, 7));
 
-    // Cluster curved leaf-branch cards around tip & fork (zero spheres!)
     [tip, fTip, mid].forEach((anchor, ai) => {
       const nCards = ai === 2 ? 1 : 2;
       for (let c = 0; c < nCards; c++) {
-        const card = createCurvedCard(3.8 + rng() * 1.1, 3.6 + rng() * 0.9, 0.28, 0.22);
+        const card = createCurvedCard(3.85 + rng() * 1.05, 3.65 + rng() * 0.9, 0.3, 0.24);
         const m = new THREE.Matrix4();
         const rotY = a + c * Math.PI * 0.55 + (rng() - 0.5) * 0.9;
-        const tilt = 0.55 + rng() * 0.58;
-        const eul = new THREE.Euler(tilt, rotY, (rng() - 0.5) * 0.4);
-        const pos = anchor.clone().add(new THREE.Vector3((rng() - 0.5) * 0.5, -0.5 + rng() * 0.3, (rng() - 0.5) * 0.5));
+        const tilt = 0.52 + rng() * 0.55;
+        const eul = new THREE.Euler(tilt, rotY, (rng() - 0.5) * 0.35);
+        const pos = anchor.clone().add(new THREE.Vector3((rng() - 0.5) * 0.45, -0.45 + rng() * 0.28, (rng() - 0.5) * 0.45));
         m.compose(pos, new THREE.Quaternion().setFromEuler(eul), new THREE.Vector3(1, 1, 1));
         card.applyMatrix4(m);
         leafParts.push(normGeo(card));
@@ -137,10 +186,10 @@ function buildOakArchetype(): { trunkGeo: THREE.BufferGeometry; foliageGeo: THRE
 
   // Crown vertical intersecting cards
   for (let c = 0; c < 4; c++) {
-    const card = createCurvedCard(4.3, 4.1, 0.2, 0.24);
-    const eul = new THREE.Euler(0.28 + (c % 2) * 0.22, (c / 4) * Math.PI + 0.35, 0);
+    const card = createCurvedCard(4.3, 4.1, 0.24, 0.26);
+    const eul = new THREE.Euler(0.28 + (c % 2) * 0.2, (c / 4) * Math.PI + 0.35, 0);
     const m = new THREE.Matrix4().compose(
-      new THREE.Vector3((rng() - 0.5) * 0.6, 4.4, (rng() - 0.5) * 0.6),
+      new THREE.Vector3((rng() - 0.5) * 0.5, 4.45, (rng() - 0.5) * 0.5),
       new THREE.Quaternion().setFromEuler(eul),
       new THREE.Vector3(1, 1, 1)
     );
@@ -148,43 +197,53 @@ function buildOakArchetype(): { trunkGeo: THREE.BufferGeometry; foliageGeo: THRE
     leafParts.push(normGeo(card));
   }
 
+  const foliageGeo = mergeGeometries(leafParts, false)!;
+  applyCrownNormals(foliageGeo, 5.2, 0.74);
+
   return {
     trunkGeo: mergeGeometries(trunkParts, false)!,
-    foliageGeo: mergeGeometries(leafParts, false)!,
+    foliageGeo,
   };
 }
 
-// Real feathery alpine Spruce/Fir archetype: tapered bark trunk + 22 spiraled drooping needle-bough cards (ZERO cones!)
+// Smooth feathery alpine Spruce/Fir archetype: continuous curved bark trunk + 9 layered drooping whorls
 function buildSpruceArchetype(): { trunkGeo: THREE.BufferGeometry; foliageGeo: THREE.BufferGeometry } {
   const rng = createRng(5541);
   const trunkParts: THREE.BufferGeometry[] = [];
   const leafParts: THREE.BufferGeometry[] = [];
 
-  const p0 = new THREE.Vector3(0, -0.3, 0);
-  const p1 = new THREE.Vector3(0.04, 4.0, 0.03);
-  const p2 = new THREE.Vector3(-0.04, 8.2, -0.02);
-  const p3 = new THREE.Vector3(0.02, 11.4, 0.01);
-  trunkParts.push(buildBranchSegment(p0, p1, 0.42, 0.26, 7));
-  trunkParts.push(buildBranchSegment(p1, p2, 0.26, 0.14, 6));
-  trunkParts.push(buildBranchSegment(p2, p3, 0.14, 0.04, 5));
+  trunkParts.push(
+    buildSmoothSplineBranch(
+      [
+        new THREE.Vector3(0, -0.78, 0),
+        new THREE.Vector3(0.05, 3.8, 0.03),
+        new THREE.Vector3(-0.04, 7.9, -0.02),
+        new THREE.Vector3(0.02, 11.4, 0.01),
+      ],
+      0.39,
+      0.035,
+      14,
+      10,
+      0.16
+    )
+  );
 
-  // Spiraled drooping whorls from y=2.1m up to y=10.6m
-  const tiers = 7;
+  // 9 denser drooping spiraled whorls with soft crown-blended normals
+  const tiers = 9;
   for (let ti = 0; ti < tiers; ti++) {
     const u = ti / (tiers - 1);
-    const y = 2.0 + u * 8.1;
-    const cardsInTier = ti < 3 ? 4 : ti < 5 ? 3 : 2;
-    const boughLen = (1 - u * 0.68) * 3.8 + 1.05;
-    const boughW = boughLen * 0.88;
+    const y = 1.9 + u * 8.3;
+    const cardsInTier = ti < 4 ? 4 : ti < 7 ? 3 : 2;
+    const boughLen = (1 - u * 0.68) * 3.7 + 0.95;
+    const boughW = boughLen * 0.86;
 
     for (let k = 0; k < cardsInTier; k++) {
-      const a = (k / cardsInTier) * Math.PI * 2 + ti * 0.82 + (rng() - 0.5) * 0.35;
-      const card = createCurvedCard(boughW, boughLen, 0.34, 0.22);
-      // Tilt bough outward and slightly downward like a real heavy snow-season spruce branch
-      const pitch = 1.08 - u * 0.36 + (rng() - 0.5) * 0.14;
-      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, a, (rng() - 0.5) * 0.16));
+      const a = (k / cardsInTier) * Math.PI * 2 + ti * 0.86 + (rng() - 0.5) * 0.35;
+      const card = createCurvedCard(boughW, boughLen, 0.38, 0.24);
+      const pitch = 1.06 - u * 0.36 + (rng() - 0.5) * 0.14;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, a, (rng() - 0.5) * 0.14));
       const m = new THREE.Matrix4().compose(
-        new THREE.Vector3(Math.sin(a) * 0.12, y, Math.cos(a) * 0.12),
+        new THREE.Vector3(Math.sin(a) * 0.1, y, Math.cos(a) * 0.1),
         q,
         new THREE.Vector3(1, 1, 1)
       );
@@ -193,37 +252,38 @@ function buildSpruceArchetype(): { trunkGeo: THREE.BufferGeometry; foliageGeo: T
     }
   }
 
-  // Crown spire intersecting needle fronds
-  for (let c = 0; c < 2; c++) {
-    const spire = createCurvedCard(1.9, 2.9, 0.12, 0.1);
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, c * Math.PI * 0.5, 0));
-    spire.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(0, 9.6, 0), q, new THREE.Vector3(1, 1, 1)));
+  for (let c = 0; c < 3; c++) {
+    const spire = createCurvedCard(1.85, 2.85, 0.16, 0.14);
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, (c * Math.PI) / 3, 0));
+    spire.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(0, 9.65, 0), q, new THREE.Vector3(1, 1, 1)));
     leafParts.push(normGeo(spire));
   }
 
+  const foliageGeo = mergeGeometries(leafParts, false)!;
+  applyCrownNormals(foliageGeo, 5.8, 0.68);
+
   return {
     trunkGeo: mergeGeometries(trunkParts, false)!,
-    foliageGeo: mergeGeometries(leafParts, false)!,
+    foliageGeo,
   };
 }
 
-// Gnarled bare Dark Forest snag
+// Smooth gnarled bare Dark Forest snag built with continuous splines
 function buildSnagArchetype(): THREE.BufferGeometry {
   const rng = createRng(771);
   const parts: THREE.BufferGeometry[] = [];
-  const p0 = new THREE.Vector3(0, -0.3, 0);
-  const p1 = new THREE.Vector3(0.25, 2.5, -0.1);
+  const p0 = new THREE.Vector3(0, -0.76, 0);
+  const p1 = new THREE.Vector3(0.24, 2.4, -0.1);
   const p2 = new THREE.Vector3(-0.18, 5.2, 0.22);
-  const p3 = new THREE.Vector3(0.05, 7.6, -0.15);
-  parts.push(buildBranchSegment(p0, p1, 0.44, 0.30, 7));
-  parts.push(buildBranchSegment(p1, p2, 0.30, 0.19, 6));
-  parts.push(buildBranchSegment(p2, p3, 0.19, 0.08, 5));
+  const p3 = new THREE.Vector3(0.06, 7.6, -0.15);
+  parts.push(buildSmoothSplineBranch([p0, p1, p2, p3], 0.42, 0.06, 14, 10, 0.18));
 
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + 0.5;
-    const base = p1.clone().lerp(p2, i * 0.25);
-    const tip = base.clone().add(new THREE.Vector3(Math.cos(a) * (1.8 + rng()), 1.4 + rng(), Math.sin(a) * (1.8 + rng())));
-    parts.push(buildBranchSegment(base, tip, 0.14, 0.04, 5));
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.5;
+    const base = p1.clone().lerp(p2, i * 0.2);
+    const mid = base.clone().add(new THREE.Vector3(Math.cos(a) * 0.95, 0.8 + rng() * 0.35, Math.sin(a) * 0.95));
+    const tip = base.clone().add(new THREE.Vector3(Math.cos(a) * (1.85 + rng()), 1.45 + rng(), Math.sin(a) * (1.85 + rng())));
+    parts.push(buildSmoothSplineBranch([base, mid, tip], 0.14, 0.03, 8, 7));
   }
   return mergeGeometries(parts, false)!;
 }
@@ -349,6 +409,7 @@ export function VegetationSystem() {
   }, [barkMap, barkNrm, oakLeafMap, oakLeafNrm, spruceMap, meadowGrassMap]);
 
   // Deterministic placements for trees & ALL photogrammetry Poly Haven clutter
+  // Keep outdoor light count lean; only render unused vars clean
   const {
     oaks,
     spruces,
@@ -363,8 +424,6 @@ export function VegetationSystem() {
     bushTransforms,
     nettleTransforms,
     flowerTransforms,
-    stumpTransforms,
-    logTransforms,
     meadowClumps,
   } = useMemo(() => {
     const rng = createRng(88421);
@@ -372,9 +431,9 @@ export function VegetationSystem() {
     const spruceList: Array<{ x: number; y: number; z: number; s: number; ry: number; col: string }> = [];
     const snagList: Array<{ x: number; y: number; z: number; s: number; ry: number }> = [];
 
-    const maxTrees = Math.round(280 * profile.vegetationDensity);
+    const maxTrees = Math.round(240 * profile.vegetationDensity);
     let tries = 0;
-    while (oakList.length + spruceList.length + snagList.length < maxTrees && tries < 2400) {
+    while (oakList.length + spruceList.length + snagList.length < maxTrees && tries < 2200) {
       tries++;
       const x = (rng() - 0.5) * 186;
       const z = (rng() - 0.5) * 194;
@@ -387,42 +446,44 @@ export function VegetationSystem() {
       const roll = rng();
 
       if (inForest && roll > 0.88) {
-        snagList.push({ x, y, z, s: 0.8 + rng() * 0.55, ry: rng() * Math.PI * 2 });
+        snagList.push({ x, y, z, s: 0.85 + rng() * 0.58, ry: rng() * Math.PI * 2 });
       } else if ((inMountain && roll < 0.72) || (!inMountain && roll < 0.44)) {
-        const pineTints = ['#b8c9ac', '#9db394', '#c5d1b4', '#8fa687'];
+        // Rich muted alpine spruce tones (no neon green!)
+        const pineTints = ['#586e54', '#62765a', '#4f654d', '#6e7e5e'];
         spruceList.push({
           x,
           y,
           z,
-          s: 0.82 + rng() * 0.72 + (inMountain ? 0.22 : 0),
+          s: 0.92 + rng() * 0.72 + (inMountain ? 0.22 : 0),
           ry: rng() * Math.PI * 2,
           col: pineTints[Math.floor(rng() * pineTints.length)],
         });
       } else {
-        const oakTints = ['#cfd4b0', '#dfd2a2', '#b9c89d', '#d8bc8a', '#adb893'];
+        // Natural European autumn-olive broadleaf tones
+        const oakTints = ['#8b945e', '#a38e59', '#738256', '#a8874f', '#6d7b52'];
         oakList.push({
           x,
           y,
           z,
-          s: 0.86 + rng() * 0.62,
+          s: 0.92 + rng() * 0.68,
           ry: rng() * Math.PI * 2,
           col: oakTints[Math.floor(rng() * oakTints.length)],
         });
       }
     }
 
-    // Photogrammetry mossy rocks along Mountain Road, riverbanks, bridge approaches & Dark Forest (budgeted for 60 FPS RTX 3050!)
+    // Photogrammetry mossy rocks along Mountain Road, riverbanks & Dark Forest (tightly budgeted!)
     const r1: InstanceTransform[] = [];
     const r2: InstanceTransform[] = [];
-    for (let i = 0; i < Math.round(36 * profile.vegetationDensity); i++) {
-      const x = (rng() - 0.5) * 155;
-      const z = (rng() - 0.5) * 165;
+    for (let i = 0; i < Math.round(20 * profile.vegetationDensity); i++) {
+      const x = (rng() - 0.5) * 150;
+      const z = (rng() - 0.5) * 160;
       if (getRoadFactor(x, z) > 0.24 || getVillageCobbleFactor(x, z) > 0.18) continue;
       if (Math.hypot(x - 42, z + 8) < 10.5) continue;
       if (Math.hypot(x - LANDMARKS.signpost.x, z - LANDMARKS.signpost.z) < 5.0) continue;
       if (Math.hypot(x - LANDMARKS.spawn.x, z - LANDMARKS.spawn.z) < 6.5) continue;
       const y = getTerrainHeight(x, z) - 0.16;
-      const s = 0.72 + rng() * 1.45;
+      const s = 0.78 + rng() * 1.45;
       const tr: InstanceTransform = { x, y, z, sx: s, sy: s * (0.78 + rng() * 0.35), sz: s, ry: rng() * Math.PI * 2 };
       if (i % 2 === 0) r1.push(tr);
       else r2.push(tr);
@@ -446,10 +507,10 @@ export function VegetationSystem() {
       else r2.push(tr);
     });
 
-    // REAL photogrammetry alpha-cutout grass clumps (budgeted tightly while lush!)
+    // REAL photogrammetry alpha-cutout grass clumps (tightly budgeted!)
     const g1: InstanceTransform[] = [];
     const g2: InstanceTransform[] = [];
-    const grassTarget = Math.round(quality === 'HIGH' ? 280 : quality === 'MEDIUM' ? 180 : 90);
+    const grassTarget = Math.round(quality === 'HIGH' ? 140 : quality === 'MEDIUM' ? 96 : 54);
     let gt = 0;
     while (g1.length + g2.length < grassTarget && gt < grassTarget * 6) {
       gt++;
@@ -491,13 +552,13 @@ export function VegetationSystem() {
       return list;
     };
 
-    const fCount = Math.round(36 * profile.vegetationDensity);
-    const sCount = Math.round(24 * profile.vegetationDensity);
+    const fCount = Math.round(28 * profile.vegetationDensity);
+    const sCount = Math.round(14 * profile.vegetationDensity);
 
-    // 1,100 ultra-light crossed-quad grass drifts (only ~6,600 tris total!) filling meadows, road edges, homestead & village!
+    // Lightweight crossed-quad meadow grass drifts blended cleanly to terrain olive palette
     const mClumps: Array<{ x: number; y: number; z: number; s: number; ry: number; col: string }> = [];
-    const mTarget = quality === 'HIGH' ? 1400 : quality === 'MEDIUM' ? 950 : 480;
-    const mCols = ['#b8be86', '#a4ad76', '#c6ba82', '#8f9c6c', '#98a16b'];
+    const mTarget = profile.grassCount;
+    const mCols = ['#848f58', '#798552', '#949862', '#6e7c4c', '#828a56'];
     let ma = 0;
     while (mClumps.length < mTarget && ma < mTarget * 5) {
       ma++;
@@ -557,11 +618,15 @@ export function VegetationSystem() {
       col.set(t.col);
       oakLeafRef.current?.setColorAt(i, col);
     });
-    if (oakTrunkRef.current) oakTrunkRef.current.instanceMatrix.needsUpdate = true;
-    if (oakLeafRef.current) {
-      oakLeafRef.current.instanceMatrix.needsUpdate = true;
-      if (oakLeafRef.current.instanceColor) oakLeafRef.current.instanceColor.needsUpdate = true;
-    }
+      if (oakTrunkRef.current) {
+        oakTrunkRef.current.instanceMatrix.needsUpdate = true;
+        oakTrunkRef.current.computeBoundingSphere();
+      }
+      if (oakLeafRef.current) {
+        oakLeafRef.current.instanceMatrix.needsUpdate = true;
+        if (oakLeafRef.current.instanceColor) oakLeafRef.current.instanceColor.needsUpdate = true;
+        oakLeafRef.current.computeBoundingSphere();
+      }
 
     spruces.forEach((t, i) => {
       dummy.position.set(t.x, t.y, t.z);
@@ -573,10 +638,14 @@ export function VegetationSystem() {
       col.set(t.col);
       spruceLeafRef.current?.setColorAt(i, col);
     });
-    if (spruceTrunkRef.current) spruceTrunkRef.current.instanceMatrix.needsUpdate = true;
+    if (spruceTrunkRef.current) {
+      spruceTrunkRef.current.instanceMatrix.needsUpdate = true;
+      spruceTrunkRef.current.computeBoundingSphere();
+    }
     if (spruceLeafRef.current) {
       spruceLeafRef.current.instanceMatrix.needsUpdate = true;
       if (spruceLeafRef.current.instanceColor) spruceLeafRef.current.instanceColor.needsUpdate = true;
+      spruceLeafRef.current.computeBoundingSphere();
     }
 
     snags.forEach((t, i) => {
@@ -586,7 +655,10 @@ export function VegetationSystem() {
       dummy.updateMatrix();
       snagRef.current?.setMatrixAt(i, dummy.matrix);
     });
-    if (snagRef.current) snagRef.current.instanceMatrix.needsUpdate = true;
+    if (snagRef.current) {
+      snagRef.current.instanceMatrix.needsUpdate = true;
+      snagRef.current.computeBoundingSphere();
+    }
 
     meadowClumps.forEach((g, i) => {
       dummy.position.set(g.x, g.y, g.z);
@@ -600,6 +672,7 @@ export function VegetationSystem() {
     if (clumpRef.current) {
       clumpRef.current.instanceMatrix.needsUpdate = true;
       if (clumpRef.current.instanceColor) clumpRef.current.instanceColor.needsUpdate = true;
+      clumpRef.current.computeBoundingSphere();
     }
 
     // Register solid collision cylinders for EVERY tree trunk & large/medium mossy rock boulder!
@@ -623,17 +696,13 @@ export function VegetationSystem() {
   });
 
   useEffect(() => {
+    // Do NOT dispose shared cached foliage textures on interior/outdoor transitions!
     return () => {
       oakArchetype.trunkGeo.dispose();
       oakArchetype.foliageGeo.dispose();
       spruceArchetype.trunkGeo.dispose();
       spruceArchetype.foliageGeo.dispose();
       snagGeo.dispose();
-      barkMap.dispose();
-      barkNrm.dispose();
-      oakLeafMap.dispose();
-      oakLeafNrm.dispose();
-      spruceMap.dispose();
       barkMat.dispose();
       oakLeafMat.dispose();
       spruceLeafMat.dispose();
@@ -642,11 +711,6 @@ export function VegetationSystem() {
     oakArchetype,
     spruceArchetype,
     snagGeo,
-    barkMap,
-    barkNrm,
-    oakLeafMap,
-    oakLeafNrm,
-    spruceMap,
     barkMat,
     oakLeafMat,
     spruceLeafMat,
@@ -654,36 +718,36 @@ export function VegetationSystem() {
 
   return (
     <group name="realistic-vegetation-system">
-      {/* Real branched Broadleaf Oaks / Maples with alpha-cutout scanned leaves */}
+      {/* Real branched Broadleaf Oaks / Maples — trunks cast clean soft shadows; foliage avoids jagged alpha-discard shadow slashes! */}
       <instancedMesh
         ref={oakTrunkRef}
         args={[oakArchetype.trunkGeo, barkMat, oaks.length]}
         castShadow
         receiveShadow
-        frustumCulled={false}
+        frustumCulled
       />
       <instancedMesh
         ref={oakLeafRef}
         args={[oakArchetype.foliageGeo, oakLeafMat, oaks.length]}
-        castShadow
+        castShadow={false}
         receiveShadow={false}
-        frustumCulled={false}
+        frustumCulled
       />
 
-      {/* Real feathery Spruce / Fir trees with layered needle bough cards */}
+      {/* Real feathery Spruce / Fir trees with soft muted alpine pine cards */}
       <instancedMesh
         ref={spruceTrunkRef}
         args={[spruceArchetype.trunkGeo, barkMat, spruces.length]}
         castShadow
         receiveShadow
-        frustumCulled={false}
+        frustumCulled
       />
       <instancedMesh
         ref={spruceLeafRef}
         args={[spruceArchetype.foliageGeo, spruceLeafMat, spruces.length]}
-        castShadow
+        castShadow={false}
         receiveShadow={false}
-        frustumCulled={false}
+        frustumCulled
       />
 
       {/* Gnarled leafless Dark Forest snags */}
@@ -692,34 +756,32 @@ export function VegetationSystem() {
         args={[snagGeo, barkMat, snags.length]}
         castShadow
         receiveShadow
-        frustumCulled={false}
+        frustumCulled
       />
 
-      {/* REAL photogrammetry Poly Haven mossy boulders */}
-      <InstancedGLTFScatter model="rockMoss1" transforms={rock1Transforms} pickMeshIndex={0} castShadow receiveShadow />
-      <InstancedGLTFScatter model="rockMoss2" transforms={rock2Transforms} pickMeshIndex={0} castShadow receiveShadow />
+      {/* REAL photogrammetry Poly Haven mossy boulders (lighter LOD sub-meshes -> 2.2x fewer tris!) */}
+      <InstancedGLTFScatter model="rockMoss1" transforms={rock1Transforms} pickMeshIndex={2} castShadow={false} receiveShadow />
+      <InstancedGLTFScatter model="rockMoss2" transforms={rock2Transforms} pickMeshIndex={1} castShadow={false} receiveShadow />
 
-      {/* Ultra-fast crossed-quad alpha meadow grass drifts filling open ground */}
+      {/* Ultra-fast crossed-quad alpha meadow grass drifts blended seamlessly with terrain */}
       <instancedMesh
         ref={clumpRef}
         args={[clumpGeo, meadowGrassMat, meadowClumps.length]}
         receiveShadow
-        frustumCulled={false}
+        frustumCulled
       />
 
-      {/* REAL photogrammetry Poly Haven grass clumps (ZERO green cones!) */}
-      <InstancedGLTFScatter model="grass1" transforms={grass1Transforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#9da674" />
-      <InstancedGLTFScatter model="grass2" transforms={grass2Transforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#8e9968" />
+      {/* REAL photogrammetry Poly Haven grass clumps (lightest clean sub-meshes!) */}
+      <InstancedGLTFScatter model="grass1" transforms={grass1Transforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#7f8856" />
+      <InstancedGLTFScatter model="grass2" transforms={grass2Transforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#727d4e" />
 
-      {/* REAL ferns, shrubs, nettles, bushes, meadow wildflowers, stumps & fallen logs (single LOD mesh per pack -> 12x fewer tris!) */}
-      <InstancedGLTFScatter model="fern" transforms={fernTransforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#a2ad82" />
-      <InstancedGLTFScatter model="shrub2" transforms={shrub2Transforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#9ca67c" />
-      <InstancedGLTFScatter model="shrub3" transforms={shrub3Transforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#98a278" />
-      <InstancedGLTFScatter model="bush" transforms={bushTransforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#9ea37a" />
-      <InstancedGLTFScatter model="nettle" transforms={nettleTransforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#98a57d" />
-      <InstancedGLTFScatter model="flower" transforms={flowerTransforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#d4cba8" />
-      <InstancedGLTFScatter model="stump" transforms={stumpTransforms} castShadow receiveShadow />
-      <InstancedGLTFScatter model="deadTrunk" transforms={logTransforms} castShadow receiveShadow />
+      {/* REAL ferns, shrubs, nettles, bushes & wildflowers using lightest sub-mesh in each pack (up to 11x fewer tris!) */}
+      <InstancedGLTFScatter model="fern" transforms={fernTransforms} pickMeshIndex={2} alphaTest={0.35} tintColor="#78885f" />
+      <InstancedGLTFScatter model="shrub2" transforms={shrub2Transforms} pickMeshIndex={3} alphaTest={0.35} tintColor="#76845c" />
+      <InstancedGLTFScatter model="shrub3" transforms={shrub3Transforms} pickMeshIndex={2} alphaTest={0.35} tintColor="#728058" />
+      <InstancedGLTFScatter model="bush" transforms={bushTransforms} pickMeshIndex={4} alphaTest={0.35} tintColor="#79825c" />
+      <InstancedGLTFScatter model="nettle" transforms={nettleTransforms} pickMeshIndex={3} alphaTest={0.35} tintColor="#73835a" />
+      <InstancedGLTFScatter model="flower" transforms={flowerTransforms} pickMeshIndex={4} alphaTest={0.35} tintColor="#cfc298" />
     </group>
   );
 }

@@ -79,7 +79,6 @@ export const HORIZON_VISTA_IMAGES = [
 export const OUTDOOR_MODEL_KEYS: PropModelKey[] = [
   'barrel',
   'crate',
-  'streetLamp',
   'firePit',
   'bucket',
   'jug',
@@ -93,8 +92,6 @@ export const OUTDOOR_MODEL_KEYS: PropModelKey[] = [
   'flower',
   'rockMoss1',
   'rockMoss2',
-  'stump',
-  'deadTrunk',
   'dryBranches',
   'house1',
   'house2',

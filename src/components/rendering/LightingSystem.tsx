@@ -60,6 +60,8 @@ export function LightingSystem() {
   const targetTopCol = useMemo(() => new THREE.Color(), []);
   const targetHorizonCol = useMemo(() => new THREE.Color(), []);
   const targetFillCol = useMemo(() => new THREE.Color(), []);
+  const tmpDir = useMemo(() => new THREE.Vector3(), []);
+  const tmpLightPos = useMemo(() => new THREE.Vector3(), []);
 
   const skyMaterial = useMemo(
     () =>
@@ -129,11 +131,9 @@ export function LightingSystem() {
     if (sunRef.current && sunTargetRef.current) {
       const px = isInterior ? 0 : playerRuntime.x;
       const pz = isInterior ? 0 : playerRuntime.z;
-      const dir = targetSunPos.clone().normalize();
-      sunRef.current.position.lerp(
-        new THREE.Vector3(px + dir.x * 58, (isInterior ? 26 : dir.y * 58 + 18), pz + dir.z * 58),
-        0.16
-      );
+      tmpDir.copy(targetSunPos).normalize();
+      tmpLightPos.set(px + tmpDir.x * 58, isInterior ? 26 : tmpDir.y * 58 + 18, pz + tmpDir.z * 58);
+      sunRef.current.position.lerp(tmpLightPos, 0.16);
       sunTargetRef.current.position.set(px, isInterior ? 2 : playerRuntime.y, pz);
       sunTargetRef.current.updateMatrixWorld();
       sunRef.current.color.lerp(targetSunCol, lerpK);
@@ -172,7 +172,7 @@ export function LightingSystem() {
 
     skyMaterial.uniforms.uTop.value.lerp(targetTopCol, lerpK);
     skyMaterial.uniforms.uHorizon.value.lerp(targetHorizonCol, lerpK);
-    skyMaterial.uniforms.uSunDir.value.lerp(targetSunPos.clone().normalize(), lerpK);
+    skyMaterial.uniforms.uSunDir.value.lerp(tmpDir, lerpK);
     skyMaterial.uniforms.uSunColor.value.lerp(targetSunCol, lerpK);
   });
 
@@ -212,13 +212,13 @@ export function LightingSystem() {
         shadow-mapSize={[profile.shadowMapSize, profile.shadowMapSize]}
         shadow-camera-near={8}
         shadow-camera-far={135}
-        shadow-camera-left={-34}
-        shadow-camera-right={34}
-        shadow-camera-top={34}
-        shadow-camera-bottom={-34}
-        shadow-bias={-0.00055}
-        shadow-normalBias={0.04}
-        shadow-radius={2.6}
+        shadow-camera-left={-28}
+        shadow-camera-right={28}
+        shadow-camera-top={28}
+        shadow-camera-bottom={-28}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.055}
+        shadow-radius={2.2}
       />
 
       {/* Sky/Ground HemisphereLight */}

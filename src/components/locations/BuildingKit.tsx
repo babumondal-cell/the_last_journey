@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GLTFProp } from '../../systems/ModelAssets';
 import { createSignTexture, createSoftGlowTexture, getTiledTextureSet } from '../../systems/TextureLibrary';
+import { registerVirtualLight, unregisterVirtualLight } from '../rendering/ProximityLights';
 
 export function LanternPost({
   position,
@@ -19,15 +20,22 @@ export function LanternPost({
   distance?: number;
   color?: string;
 }) {
-  const lightRef = useRef<THREE.PointLight>(null);
   const offset = useMemo(() => (position[0] * 1.3 + position[2] * 0.7) % 10, [position]);
 
-  useFrame((state) => {
-    if (!lightRef.current) return;
-    const t = state.clock.elapsedTime;
-    const flicker = 1 + Math.sin(t * 7.2 + offset) * 0.08 + Math.sin(t * 15.1 + offset) * 0.04;
-    lightRef.current.intensity = lightIntensity * flicker;
-  });
+  useEffect(() => {
+    const id = `lpost_${position[0].toFixed(1)}_${position[2].toFixed(1)}_${offset.toFixed(1)}`;
+    registerVirtualLight({
+      id,
+      x: position[0] + Math.cos(rotationY) * 0.78,
+      y: position[1] + height - 0.56,
+      z: position[2] - Math.sin(rotationY) * 0.78,
+      color,
+      intensity: lightIntensity * 1.4,
+      distance,
+      flicker: true,
+    });
+    return () => unregisterVirtualLight(id);
+  }, [position[0], position[1], position[2], rotationY, height, color, lightIntensity, distance, offset]);
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
@@ -65,13 +73,6 @@ export function LanternPost({
           <coneGeometry args={[0.22, 0.14, 6]} />
           <meshStandardMaterial color="#262422" metalness={0.8} roughness={0.42} />
         </mesh>
-        <pointLight
-          ref={lightRef}
-          color={color}
-          intensity={lightIntensity}
-          distance={distance}
-          decay={2}
-        />
       </group>
     </group>
   );
@@ -112,14 +113,25 @@ export function SmokePlume({ position, scale = 1 }: { position: [number, number,
 }
 
 export function Campfire({ position }: { position: [number, number, number] }) {
-  const lightRef = useRef<THREE.PointLight>(null);
   const flameRef = useRef<THREE.Group>(null);
+
+  useEffect(() => {
+    const id = `camp_${position[0].toFixed(1)}_${position[2].toFixed(1)}`;
+    registerVirtualLight({
+      id,
+      x: position[0],
+      y: position[1] + 0.9,
+      z: position[2],
+      color: '#ff9140',
+      intensity: 14,
+      distance: 18,
+      flicker: true,
+    });
+    return () => unregisterVirtualLight(id);
+  }, [position[0], position[1], position[2]]);
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-    if (lightRef.current) {
-      lightRef.current.intensity = 10 + Math.sin(t * 11) * 1.8 + Math.sin(t * 17.5) * 0.9;
-    }
     if (flameRef.current) {
       flameRef.current.children.forEach((c, i) => {
         c.scale.y = 0.85 + Math.sin(t * (10 + i * 3) + i) * 0.28;
@@ -163,7 +175,6 @@ export function Campfire({ position }: { position: [number, number, number] }) {
           <meshStandardMaterial color="#ffe07a" emissive="#ffaa2c" emissiveIntensity={3.1} toneMapped={false} transparent opacity={0.85} />
         </mesh>
       </group>
-      <pointLight ref={lightRef} position={[0, 0.9, 0]} color="#ff9140" intensity={10} distance={16} decay={2} />
       <SmokePlume position={[0, 1.0, 0]} scale={0.75} />
     </group>
   );

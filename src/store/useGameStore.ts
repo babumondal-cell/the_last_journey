@@ -15,13 +15,46 @@ const DEVICE_CAPS = detectDeviceCapabilities();
 const SAVE_VERSION = 2;
 
 export type GamePhase = 'title' | 'playing' | 'paused';
+export type FacialExpressionId = 'auto' | 'neutral' | 'smile' | 'sad' | 'fear' | 'determined';
 
 export interface InventoryItem {
   id: string;
   name: string;
-  kind: 'letter' | 'relic' | 'key' | 'supply' | 'keepsake';
+  kind: 'letter' | 'relic' | 'key' | 'supply' | 'keepsake' | 'tool';
   description: string;
   docId?: string;
+}
+
+export interface DeployedNet {
+  id: string;
+  spotId: string;
+  x: number;
+  z: number;
+  deployedAt: number;
+  readyAt: number;
+}
+
+export interface CaughtFishRecord {
+  name: string;
+  count: number;
+  bestKg: number;
+}
+
+export type FishingPhase =
+  | 'idle'
+  | 'casting'
+  | 'waiting'
+  | 'bite'
+  | 'reeling'
+  | 'caught'
+  | 'missed'
+  | 'scooping';
+
+export interface LastCatchBanner {
+  name: string;
+  weightKg: number;
+  rarity: 'common' | 'uncommon' | 'rare';
+  method: 'rod' | 'net';
 }
 
 export interface InteractPrompt {
@@ -84,6 +117,7 @@ interface GameState {
   exposure: number;
   cameraDistance: number;
   showBackdropVistas: boolean;
+  expressionOverride: FacialExpressionId;
 
   musicVolume: number;
   ambienceVolume: number;
@@ -99,6 +133,16 @@ interface GameState {
   inventory: InventoryItem[];
   openedChests: string[];
   doorsOpen: Record<string, boolean>;
+
+  fishCaughtTotal: number;
+  caughtFishLog: Record<string, CaughtFishRecord>;
+  activeNets: DeployedNet[];
+  fishingPhase: FishingPhase;
+  fishingGear: 'rod' | 'net';
+  fishingProgress: number;
+  fishingMessage: string;
+  lastCaughtFish: LastCatchBanner | null;
+  nearFishSpotId: string | null;
 
   activeDocumentId: string | null;
   activeDialogueId: string | null;
@@ -139,6 +183,7 @@ interface GameState {
   setExposure: (exposure: number) => void;
   setCameraDistance: (dist: number) => void;
   setShowBackdropVistas: (show: boolean) => void;
+  setExpressionOverride: (expr: FacialExpressionId) => void;
   setVolume: (channel: 'music' | 'ambience' | 'sfx', value: number) => void;
   toggleMute: () => void;
 
@@ -149,6 +194,18 @@ interface GameState {
   addItem: (item: InventoryItem) => void;
   openChest: (chestId: string, reward: InventoryItem) => void;
   toggleDoor: (doorId: string) => boolean;
+
+  setFishingGear: (gear: 'rod' | 'net') => void;
+  setFishingHUD: (patch: {
+    fishingPhase?: FishingPhase;
+    fishingProgress?: number;
+    fishingMessage?: string;
+    lastCaughtFish?: LastCatchBanner | null;
+    nearFishSpotId?: string | null;
+  }) => void;
+  recordFishCatch: (speciesId: string, name: string, weightKg: number, rarity: 'common' | 'uncommon' | 'rare', description: string, method: 'rod' | 'net') => void;
+  deployRiverNet: (net: DeployedNet) => void;
+  removeRiverNet: (spotId: string) => void;
 
   openDocument: (docId: string | null) => void;
   openDialogue: (nodeId: string | null) => void;
@@ -192,6 +249,18 @@ const STARTING_INVENTORY: InventoryItem[] = [
     kind: 'keepsake',
     description: 'A traveller’s compass pointing steadily toward the northern ridge.',
   },
+  {
+    id: 'fishing_rod',
+    name: 'Ashwood Fishing Rod',
+    kind: 'tool',
+    description: 'Supple valley-bent ashwood rod with waxed hemp line. Press F near the river to cast.',
+  },
+  {
+    id: 'fishing_net',
+    name: 'Woven River Net',
+    kind: 'tool',
+    description: 'Cork-rimmed hemp net for shallow scooping or setting traps at fishing spots. Press N near water.',
+  },
 ];
 
 export const useGameStore = create<GameState>((set, get) => ({
@@ -212,6 +281,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   exposure: 1.02,
   cameraDistance: 5.4,
   showBackdropVistas: true,
+  expressionOverride: 'auto',
 
   musicVolume: 0.34,
   ambienceVolume: 0.58,
@@ -227,6 +297,16 @@ export const useGameStore = create<GameState>((set, get) => ({
   inventory: STARTING_INVENTORY.map((it) => ({ ...it })),
   openedChests: [],
   doorsOpen: { tavern_door: false, house_door: false },
+
+  fishCaughtTotal: 0,
+  caughtFishLog: {},
+  activeNets: [],
+  fishingPhase: 'idle',
+  fishingGear: 'rod',
+  fishingProgress: 0,
+  fishingMessage: '',
+  lastCaughtFish: null,
+  nearFishSpotId: null,
 
   activeDocumentId: null,
   activeDialogueId: null,
@@ -308,6 +388,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   setCameraDistance: (cameraDistance) =>
     set({ cameraDistance: Math.max(3.0, Math.min(10.5, cameraDistance)) }),
   setShowBackdropVistas: (showBackdropVistas) => set({ showBackdropVistas }),
+  setExpressionOverride: (expressionOverride) => set({ expressionOverride }),
 
   setVolume: (channel, value) => {
     const v = Math.max(0, Math.min(1, value));
@@ -363,6 +444,49 @@ export const useGameStore = create<GameState>((set, get) => ({
     set((s) => ({ doorsOpen: { ...s.doorsOpen, [doorId]: next } }));
     return next;
   },
+
+  setFishingGear: (fishingGear) => set({ fishingGear }),
+  setFishingHUD: (patch) => set((s) => ({ ...s, ...patch })),
+  recordFishCatch: (speciesId, name, weightKg, rarity, description, method) => {
+    const prevLog = get().caughtFishLog;
+    const existing = prevLog[speciesId];
+    const nextLog: Record<string, CaughtFishRecord> = {
+      ...prevLog,
+      [speciesId]: {
+        name,
+        count: (existing?.count ?? 0) + 1,
+        bestKg: Math.max(existing?.bestKg ?? 0, weightKg),
+      },
+    };
+    const itemId = `fish_${speciesId}`;
+    const inv = get().inventory;
+    const nextInv = inv.some((x) => x.id === itemId)
+      ? inv.map((x) =>
+          x.id === itemId
+            ? { ...x, name: `${name} (${nextLog[speciesId].count})`, description: `${description} Best catch: ${nextLog[speciesId].bestKg.toFixed(2)} kg.` }
+            : x
+        )
+      : [...inv, { id: itemId, name: `${name} (1)`, kind: 'supply' as const, description: `${description} Best catch: ${weightKg.toFixed(2)} kg.` }];
+
+    set({
+      fishCaughtTotal: get().fishCaughtTotal + 1,
+      caughtFishLog: nextLog,
+      inventory: nextInv,
+      lastCaughtFish: { name, weightKg, rarity, method },
+    });
+    get().pushToast(
+      `Caught ${name}!`,
+      `${weightKg.toFixed(2)} kg (${rarity}) — via ${method === 'rod' ? 'Ashwood Rod' : 'Woven Net'}.`
+    );
+  },
+  deployRiverNet: (net) => {
+    set((s) => ({
+      activeNets: [...s.activeNets.filter((n) => n.spotId !== net.spotId), net],
+    }));
+    get().pushToast('River Net Set', 'Cork floats bob gently in the current. Return in a few moments to haul it in.');
+  },
+  removeRiverNet: (spotId) =>
+    set((s) => ({ activeNets: s.activeNets.filter((n) => n.spotId !== spotId) })),
 
   openDocument: (docId) => {
     set({ activeDocumentId: docId });
@@ -527,6 +651,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         relicClaimed: s.relicClaimed,
         letterRead: s.letterRead,
         hasCrossedBridge: s.hasCrossedBridge,
+        fishCaughtTotal: s.fishCaughtTotal,
+        caughtFishLog: s.caughtFishLog,
+        activeNets: s.activeNets,
         pos: px !== undefined && pz !== undefined ? { x: px, y: py ?? 0, z: pz, yaw: yaw ?? 0 } : null,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
@@ -557,6 +684,12 @@ export const useGameStore = create<GameState>((set, get) => ({
         relicClaimed: Boolean(d.relicClaimed),
         letterRead: Boolean(d.letterRead),
         hasCrossedBridge: Boolean(d.hasCrossedBridge),
+        fishCaughtTotal: Number(d.fishCaughtTotal ?? 0),
+        caughtFishLog: d.caughtFishLog ?? {},
+        activeNets: Array.isArray(d.activeNets) ? d.activeNets : [],
+        fishingPhase: 'idle',
+        fishingProgress: 0,
+        lastCaughtFish: null,
         showSettings: false,
         showMap: false,
         showInventory: false,
@@ -591,6 +724,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       relicClaimed: false,
       letterRead: false,
       hasCrossedBridge: false,
+      fishCaughtTotal: 0,
+      caughtFishLog: {},
+      activeNets: [],
+      fishingPhase: 'idle',
+      fishingProgress: 0,
+      lastCaughtFish: null,
       activeDocumentId: null,
       activeDialogueId: null,
       teleportRequest: {

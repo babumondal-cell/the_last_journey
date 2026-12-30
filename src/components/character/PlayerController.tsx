@@ -24,7 +24,7 @@ import {
   resolvePlayerCollisions,
 } from '../../utils/collisionWorld';
 import { consumeMobileCameraDelta, mobileInput } from '../../utils/mobileInput';
-import { interactableRegistry, playerRuntime, type PlayerAnimState } from '../../utils/playerState';
+import { fishingRuntime, interactableRegistry, playerRuntime, type PlayerAnimState } from '../../utils/playerState';
 import { EliasTraveler } from './HumanoidRig';
 
 const GRAVITY = -22;
@@ -414,6 +414,18 @@ export function PlayerController() {
     const wantRun = Boolean(k.ShiftLeft || k.ShiftRight || mobileInput.runHeld || mobileInput.runLatched);
     const hasInput = Math.hypot(inX, inZ) > 0.05;
 
+    // Cancel gentle idle wait if player walks away; lock movement strictly during cast/bite/reel/scoop
+    if (fishingRuntime.active && fishingRuntime.mode === 'waiting' && hasInput) {
+      fishingRuntime.cancelPressed = true;
+    }
+    const fishingLocked =
+      fishingRuntime.active &&
+      fishingRuntime.mode !== 'waiting';
+    if (fishingLocked) {
+      inX = 0;
+      inZ = 0;
+    }
+
     // Stand up smoothly if player presses movement while resting at a campfire
     if (isSittingAtFire && (hasInput || k.Space || mobileInput.jumpPressed)) {
       setSittingAtFire(false);
@@ -541,7 +553,7 @@ export function PlayerController() {
       }
     } else {
       playerRuntime.isDiving = false;
-      if (!uiBlocked && !introCutsceneActive && !isSittingAtFire && (k.Space || mobileInput.jumpPressed) && playerRuntime.grounded) {
+      if (!uiBlocked && !introCutsceneActive && !isSittingAtFire && !fishingRuntime.active && (k.Space || mobileInput.jumpPressed) && playerRuntime.grounded) {
         playerRuntime.verticalVel = JUMP_VEL;
         playerRuntime.grounded = false;
       }
@@ -588,6 +600,8 @@ export function PlayerController() {
     // Resolve rich Animation State Machine
     let nextAnim: PlayerAnimState = 'idle';
     if (isSittingAtFire) nextAnim = 'sit_rest';
+    else if (fishingRuntime.mode === 'scooping') nextAnim = 'net_scoop';
+    else if (fishingRuntime.active) nextAnim = 'fishing';
     else if (activeDocumentId) nextAnim = 'read';
     else if (activeDialogueId) nextAnim = 'talk';
     else if (playerRuntime.climbTimer > 0) nextAnim = 'climb_out';

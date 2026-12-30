@@ -19,19 +19,19 @@ export function PostProcessing() {
   if (!profile.enablePostProcessing) return null;
 
   return (
-    <EffectComposer multisampling={quality === 'HIGH' ? 4 : 0}>
+    <EffectComposer multisampling={0}>
       <Bloom
         mipmapBlur
-        luminanceThreshold={1.08}
-        intensity={profile.enableBloom ? Math.min(preset.bloomIntensity, 0.28) : 0}
-        radius={0.52}
+        luminanceThreshold={1.06}
+        intensity={profile.enableBloom ? Math.min(preset.bloomIntensity, 0.24) : 0}
+        radius={0.48}
       />
-      <HueSaturation saturation={-0.12} hue={-0.01} />
-      <BrightnessContrast brightness={-0.015} contrast={0.09} />
+      <HueSaturation saturation={-0.08} hue={-0.005} />
+      <BrightnessContrast brightness={0.01} contrast={0.08} />
       <Vignette
         eskil={false}
-        offset={0.32}
-        darkness={profile.enableVignette ? 0.34 : 0}
+        offset={0.34}
+        darkness={profile.enableVignette ? 0.28 : 0}
       />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>

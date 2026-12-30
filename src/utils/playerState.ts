@@ -16,7 +16,31 @@ export type PlayerAnimState =
   | 'sit_rest'
   | 'interact'
   | 'read'
-  | 'talk';
+  | 'talk'
+  | 'fishing'
+  | 'net_scoop';
+
+// High-frequency mutable fishing state shared between FishingSystem, HumanoidRig & PlayerController
+export const fishingRuntime = {
+  active: false,
+  mode: 'idle' as 'idle' | 'casting' | 'waiting' | 'bite' | 'reeling' | 'caught' | 'missed' | 'scooping',
+  gear: 'rod' as 'rod' | 'net',
+  reelHeld: false,
+  strikePressed: false,
+  cancelPressed: false,
+  bobberX: 0,
+  bobberY: -0.75,
+  bobberZ: 40,
+  castTargetX: 0,
+  castTargetZ: 40,
+  rodBend: 0,
+  scoopProgress: 0,
+  celebrateUntil: 0,
+  jumpFishY: -10,
+  jumpFishColor: '#cfa85c',
+  jumpFishSpeciesId: 'gilded_trout',
+  jumpFishScale: 0.72,
+};
 
 // High-frequency mutable state read directly inside useFrame and minimap canvas rAF.
 // Never triggers React re-renders.

@@ -1,12 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LANDMARKS, getTerrainHeight } from '../../data/worldLayout';
 import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { GLTFProp } from '../../systems/ModelAssets';
+import { createSignTexture, getTiledTextureSet } from '../../systems/TextureLibrary';
 import { registerBoxCollider, registerCircleCollider, removeCollidersByPrefix } from '../../utils/collisionWorld';
 import { interactableRegistry, playerRuntime } from '../../utils/playerState';
+import { MedievalLampPost } from '../rendering/ProximityLights';
 import { SmokePlume, WoodenFenceRow } from './BuildingKit';
 import { MedievalGLBBuilding } from './MedievalGLB';
 import { HumanoidNPC } from '../character/HumanoidRig';
@@ -69,33 +71,22 @@ function InteractiveChest({
   );
 }
 
-function StreetLanternGLB({
-  position,
-  rotationY = 0,
-  intensity = 7.5,
-}: {
-  position: [number, number, number];
-  rotationY?: number;
-  intensity?: number;
-}) {
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      <GLTFProp model="streetLamp" scale={0.95} castShadow receiveShadow />
-      <pointLight position={[0, 2.75, 0]} color="#ffa84d" intensity={intensity} distance={15} decay={2} />
-      <mesh position={[0, 2.68, 0]}>
-        <sphereGeometry args={[0.14, 8, 8]} />
-        <meshStandardMaterial color="#ffd48a" emissive="#ff9933" emissiveIntensity={2.8} toneMapped={false} />
-      </mesh>
-    </group>
-  );
-}
-
 export function RavenbrookVillage() {
   const openDialogue = useGameStore((s) => s.openDialogue);
   const openDocument = useGameStore((s) => s.openDocument);
   const teleportTo = useGameStore((s) => s.teleportTo);
   const tavernDoorOpen = useGameStore((s) => Boolean(s.doorsOpen.tavern_door));
   const toggleDoor = useGameStore((s) => s.toggleDoor);
+  const oakTex = useMemo(() => getTiledTextureSet('oak_planks', 1.2, 1.2), []);
+  const noticeA = useMemo(() => createSignTexture('WARNING', 'Mist past the mill'), []);
+  const noticeB = useMemo(() => createSignTexture('TAVERN', 'Hearth & Warm Ale'), []);
+
+  useEffect(() => {
+    return () => {
+      noticeA.dispose();
+      noticeB.dispose();
+    };
+  }, [noticeA, noticeB]);
 
   useEffect(() => {
     // Register SOLID colliders for every Ravenbrook building, stall, cart, well, tower & mill!
@@ -347,35 +338,40 @@ export function RavenbrookVillage() {
       <GLTFProp model="barrel" position={[-9.8, getTerrainHeight(-9.8, 13.0), 13.0]} scale={0.9} />
       <GLTFProp model="firePit" position={[10.8, getTerrainHeight(10.8, 13.8), 13.8]} scale={0.95} />
 
-      {/* Village notice board */}
+      {/* Weathered oak village notice board with rain hood & painted notices */}
       <group position={[-5.5, boardY, 16.5]} rotation={[0, 0.35, 0]}>
-        <mesh position={[-0.75, 1.1, 0]} castShadow>
-          <boxGeometry args={[0.14, 2.2, 0.14]} />
-          <meshStandardMaterial color="#3d2c1e" roughness={0.94} />
+        <mesh position={[-0.75, 1.15, 0]} castShadow>
+          <boxGeometry args={[0.15, 2.3, 0.15]} />
+          <meshStandardMaterial map={oakTex.map} roughness={0.94} color="#4d3a27" />
         </mesh>
-        <mesh position={[0.75, 1.1, 0]} castShadow>
-          <boxGeometry args={[0.14, 2.2, 0.14]} />
-          <meshStandardMaterial color="#3d2c1e" roughness={0.94} />
+        <mesh position={[0.75, 1.15, 0]} castShadow>
+          <boxGeometry args={[0.15, 2.3, 0.15]} />
+          <meshStandardMaterial map={oakTex.map} roughness={0.94} color="#4d3a27" />
         </mesh>
         <mesh position={[0, 1.45, 0]} castShadow>
-          <boxGeometry args={[1.65, 1.05, 0.1]} />
-          <meshStandardMaterial color="#58422b" roughness={0.94} />
+          <boxGeometry args={[1.65, 1.05, 0.12]} />
+          <meshStandardMaterial map={oakTex.map} normalMap={oakTex.normalMap} roughness={0.94} color="#5e4730" />
         </mesh>
-        <mesh position={[-0.32, 1.48, 0.06]}>
-          <planeGeometry args={[0.42, 0.56]} />
-          <meshStandardMaterial color="#b9a37e" roughness={0.96} metalness={0} />
+        {/* Pitched shingle rain hood */}
+        <mesh position={[0, 2.15, 0.08]} rotation={[0.42, 0, 0]} castShadow>
+          <boxGeometry args={[2.0, 0.1, 0.65]} />
+          <meshStandardMaterial color="#3c3024" roughness={0.95} />
         </mesh>
-        <mesh position={[0.3, 1.42, 0.06]}>
-          <planeGeometry args={[0.38, 0.44]} />
-          <meshStandardMaterial color="#a8936f" roughness={0.96} metalness={0} />
+        <mesh position={[-0.35, 1.48, 0.07]}>
+          <planeGeometry args={[0.62, 0.42]} />
+          <meshStandardMaterial map={noticeA} roughness={0.92} metalness={0} />
+        </mesh>
+        <mesh position={[0.36, 1.42, 0.07]} rotation={[0, 0, -0.05]}>
+          <planeGeometry args={[0.58, 0.38]} />
+          <meshStandardMaterial map={noticeB} roughness={0.92} metalness={0} />
         </mesh>
       </group>
 
-      {/* Real Poly Haven CC0 wrought-iron street lamps (clear of spawn sightline & roof overhang!) */}
-      <StreetLanternGLB position={[-8.8, getTerrainHeight(-8.8, 22.8), 22.8]} intensity={7.2} />
-      <StreetLanternGLB position={[-7.6, getTerrainHeight(-7.6, 15.2), 15.2]} intensity={8.0} />
-      <StreetLanternGLB position={[7.5, getTerrainHeight(7.5, 12.2), 12.2]} intensity={7.5} />
-      <StreetLanternGLB position={[2.2, getTerrainHeight(2.2, -16), -16]} intensity={6.5} />
+      {/* Lightweight ~220-tri wrought-iron street lamps pooled via ProximityLightPool */}
+      <MedievalLampPost id="rv_l1" position={[-8.8, getTerrainHeight(-8.8, 22.8), 22.8]} intensity={10} />
+      <MedievalLampPost id="rv_l2" position={[-7.6, getTerrainHeight(-7.6, 15.2), 15.2]} intensity={11} />
+      <MedievalLampPost id="rv_l3" position={[7.5, getTerrainHeight(7.5, 12.2), 12.2]} intensity={10} />
+      <MedievalLampPost id="rv_l4" position={[2.2, getTerrainHeight(2.2, -16), -16]} intensity={9} />
 
       {/* Rustic wooden garden fences */}
       <WoodenFenceRow start={[11, 2]} end={[22, 0]} getHeight={getTerrainHeight} />

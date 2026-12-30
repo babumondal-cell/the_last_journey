@@ -3,7 +3,7 @@ import { Home, MapPin, RotateCcw, X } from 'lucide-react';
 import { GALLERY_BACKDROPS } from '../../data/gameData';
 import { LIGHTING_PRESETS, QUALITY_PROFILES } from '../../data/lightingPresets';
 import { ZONE_METADATA, type LightingPresetId, type QualityId, type WeatherId, type ZoneId } from '../../data/worldLayout';
-import { getSavedZone, hasSavedGame, useGameStore } from '../../store/useGameStore';
+import { getSavedZone, hasSavedGame, useGameStore, type FacialExpressionId } from '../../store/useGameStore';
 import { runSceneLoad } from '../../systems/LoadingManager';
 import { playerRuntime } from '../../utils/playerState';
 
@@ -34,6 +34,8 @@ export function SettingsModal() {
   const setWeather = useGameStore((s) => s.setWeather);
   const showBackdropVistas = useGameStore((s) => s.showBackdropVistas);
   const setShowBackdropVistas = useGameStore((s) => s.setShowBackdropVistas);
+  const expressionOverride = useGameStore((s) => s.expressionOverride);
+  const setExpressionOverride = useGameStore((s) => s.setExpressionOverride);
   const cameraDistance = useGameStore((s) => s.cameraDistance);
   const setCameraDistance = useGameStore((s) => s.setCameraDistance);
   const musicVolume = useGameStore((s) => s.musicVolume);
@@ -137,6 +139,35 @@ export function SettingsModal() {
                 onChange={(e) => setTouchSensitivity(parseFloat(e.target.value))}
                 className="medieval-slider mt-2"
               />
+            </div>
+          </div>
+
+          {/* Elias Facial Expression Selector */}
+          <div>
+            <div className="uppercase tracking-[0.18em] text-[#cbbda4] mb-2">
+              Elias Facial Expression <span className="text-[#e6c57a]/75">(Auto blinks &amp; reacts)</span>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+              {([
+                ['auto', 'Auto'],
+                ['neutral', 'Neutral'],
+                ['smile', 'Smile'],
+                ['sad', 'Sad'],
+                ['fear', 'Fear'],
+                ['determined', 'Focus'],
+              ] as Array<[FacialExpressionId, string]>).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setExpressionOverride(id)}
+                  className={`py-2 min-h-[38px] rounded-sm border text-[10px] tracking-[0.12em] uppercase transition ${
+                    expressionOverride === id
+                      ? 'border-[#e6c57a] bg-[#d6b16a]/24 text-[#faf0da]'
+                      : 'border-white/15 hover:border-[#d6b16a]/55 text-[#cfc2aa]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 

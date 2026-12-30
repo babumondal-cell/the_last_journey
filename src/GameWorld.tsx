@@ -7,8 +7,10 @@ import { useLoadingStore } from './store/useLoadingStore';
 import { AtmosphericEffects } from './components/rendering/AtmosphericEffects';
 import { LightingSystem } from './components/rendering/LightingSystem';
 import { PostProcessing } from './components/rendering/PostProcessing';
+import { ProximityLightPool } from './components/rendering/ProximityLights';
 import { SceneWarmup } from './components/rendering/SceneWarmup';
 import { Terrain } from './components/world/Terrain';
+import { FishingSystem } from './components/world/FishingSystem';
 import { VegetationSystem } from './components/world/VegetationSystem';
 import { WaterSystem } from './components/world/WaterSystem';
 import { DarkForestAndRuins } from './components/locations/DarkForestAndRuins';
@@ -40,6 +42,7 @@ function SceneContent() {
           <Suspense fallback={null}>
             <Terrain />
             <WaterSystem />
+            <FishingSystem />
             <VegetationSystem />
             <MountainRoadAndBridge />
             <RavenbrookVillage />
@@ -64,6 +67,7 @@ function SceneContent() {
       </Physics>
 
       <AtmosphericEffects />
+      <ProximityLightPool />
       <PostProcessing />
       <SceneWarmup />
     </>

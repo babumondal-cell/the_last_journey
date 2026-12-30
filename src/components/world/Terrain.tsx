@@ -18,7 +18,7 @@ import { getTiledTextureSet } from '../../systems/TextureLibrary';
 // normal maps, HDRI environment reflections, fog, and ACES Filmic tone mapping.
 export function Terrain() {
   const { geometry, cobbleGeo } = useMemo(() => {
-    const segs = 192;
+    const segs = 128;
     const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
@@ -147,12 +147,12 @@ export function Terrain() {
 
            vec4 grassA = texture2D(map, tUvGrass);
            vec4 grassB = texture2D(map, tUvMacro * 2.1 + vec2(0.37, 0.71));
-           vec3 grassCol = mix(grassA.rgb, grassB.rgb, 0.35) * vec3(0.84, 0.88, 0.68);
+           vec3 grassCol = mix(grassA.rgb, grassB.rgb, 0.32) * vec3(0.76, 0.84, 0.60);
 
-           vec3 mudCol = texture2D(uMudMap, tUvDetail).rgb * vec3(0.88, 0.79, 0.68);
-           vec3 forestCol = texture2D(uForestMap, tUvDetail * 0.92).rgb * vec3(0.76, 0.82, 0.66);
-           vec3 rockCol = texture2D(uRockMap, vTerrainWorldPos.xz * 0.095 + vTerrainWorldPos.y * 0.06).rgb * vec3(0.84, 0.82, 0.78);
-           vec3 snowCol = vec3(0.80, 0.84, 0.88);
+           vec3 mudCol = texture2D(uMudMap, tUvDetail).rgb * vec3(0.78, 0.70, 0.59);
+           vec3 forestCol = texture2D(uForestMap, tUvDetail * 0.92).rgb * vec3(0.68, 0.74, 0.56);
+           vec3 rockCol = texture2D(uRockMap, vTerrainWorldPos.xz * 0.095 + vTerrainWorldPos.y * 0.06).rgb * vec3(0.76, 0.75, 0.71);
+           vec3 snowCol = vec3(0.76, 0.80, 0.85);
 
            vec3 finalCol = grassCol;
            finalCol = mix(finalCol, forestCol, clamp(vSplat.g, 0.0, 1.0));

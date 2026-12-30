@@ -64,11 +64,11 @@ export function detectDeviceCapabilities(): DeviceCapabilityReport {
     };
   }
 
-  if (!isTouchDevice && gpuTier === 'high' && cores >= 6 && memGB >= 8) {
+  if (!isTouchDevice && gpuTier === 'high' && cores >= 8 && memGB >= 16) {
     return {
       isTouchDevice: false,
       recommendedQuality: 'HIGH',
-      reason: 'Capable desktop GPU detected',
+      reason: 'High-memory desktop GPU detected',
     };
   }
 

@@ -5,19 +5,27 @@ import { LANDMARKS, RUNE_PILLARS, getTerrainHeight } from '../../data/worldLayou
 import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { GLTFProp } from '../../systems/ModelAssets';
+import { getOrStartTexture } from '../../systems/LoadingManager';
 import { createRuneCanvasTexture, createSoftGlowTexture, getTiledTextureSet } from '../../systems/TextureLibrary';
 import { registerBoxCollider, registerCircleCollider, removeCollidersByPrefix, setColliderEnabled } from '../../utils/collisionWorld';
 import { interactableRegistry, playerRuntime } from '../../utils/playerState';
+import { LowPolyBarkStump, registerVirtualLight, unregisterVirtualLight } from '../rendering/ProximityLights';
 import { Campfire, LanternPost } from './BuildingKit';
 
-function RuinTorch({ position }: { position: [number, number, number] }) {
-  const lightRef = useRef<THREE.PointLight>(null);
-  const phase = useMemo(() => position[0] * 1.1 + position[2] * 0.7, [position]);
-  useFrame((state) => {
-    if (!lightRef.current) return;
-    const t = state.clock.elapsedTime;
-    lightRef.current.intensity = 10 + Math.sin(t * 9 + phase) * 1.6;
-  });
+function RuinTorch({ id, position }: { id: string; position: [number, number, number] }) {
+  useEffect(() => {
+    registerVirtualLight({
+      id,
+      x: position[0],
+      y: position[1] + 2.9,
+      z: position[2],
+      color: '#ff923b',
+      intensity: 12,
+      distance: 16,
+      flicker: true,
+    });
+    return () => unregisterVirtualLight(id);
+  }, [id, position[0], position[1], position[2]]);
   return (
     <group position={position}>
       <mesh position={[0, 1.25, 0]} castShadow>
@@ -33,7 +41,6 @@ function RuinTorch({ position }: { position: [number, number, number] }) {
           toneMapped={false}
         />
       </mesh>
-      <pointLight ref={lightRef} position={[0, 2.9, 0]} color="#ff923b" intensity={10} distance={15} decay={2} />
     </group>
   );
 }
@@ -49,6 +56,8 @@ export function DarkForestAndRuins() {
 
   const stoneTex = useMemo(() => getTiledTextureSet('mossy_stone', 2.6, 2.2), []);
   const oldStoneTex = useMemo(() => getTiledTextureSet('old_stone', 2.2, 2.2), []);
+  const barkMap = useMemo(() => getOrStartTexture('/assets/textures/foliage/tree_bark.jpg', { srgb: true, wrap: true }), []);
+  const barkNrm = useMemo(() => getOrStartTexture('/assets/textures/foliage/tree_bark_nrm.jpg', { srgb: false, wrap: true }), []);
   const runeStoneTex = useMemo(
     () => createRuneCanvasTexture(['ᛟ', 'ᚦ', 'ᚱ'], '#ff8c38'),
     []
@@ -139,7 +148,22 @@ export function DarkForestAndRuins() {
 
     // Register the three interactive rune pillars
     RUNE_PILLARS.forEach((p) => {
+      const lit = activatedRunes.includes(p.id) || ruinsChamberOpen;
       const py = getTerrainHeight(p.x, p.z);
+      if (lit) {
+        registerVirtualLight({
+          id: `rune_light_${p.id}`,
+          x: p.x,
+          y: py + 3.4,
+          z: p.z,
+          color: '#ff9642',
+          intensity: 14,
+          distance: 15,
+          flicker: true,
+        });
+      } else {
+        unregisterVirtualLight(`rune_light_${p.id}`);
+      }
       interactableRegistry.set(`rune_${p.id}`, {
         id: `rune_${p.id}`,
         label: `Ignite ${p.hint} (${p.symbol})`,
@@ -173,7 +197,31 @@ export function DarkForestAndRuins() {
       },
     });
 
+    registerVirtualLight({
+      id: 'ruins_stand_stone',
+      x: LANDMARKS.runeStone.x,
+      y: getTerrainHeight(LANDMARKS.runeStone.x, LANDMARKS.runeStone.z) + 2.0,
+      z: LANDMARKS.runeStone.z + 1.1,
+      color: '#ff8e3e',
+      intensity: 9,
+      distance: 11,
+      flicker: true,
+    });
+    registerVirtualLight({
+      id: 'ruins_altar_glow',
+      x: LANDMARKS.ruinsAltar.x,
+      y: ay + 1.7,
+      z: LANDMARKS.ruinsAltar.z,
+      color: '#ffb44c',
+      intensity: ruinsChamberOpen ? 16 : 4,
+      distance: 14,
+      flicker: true,
+    });
+
     return () => {
+      unregisterVirtualLight('ruins_stand_stone');
+      unregisterVirtualLight('ruins_altar_glow');
+      RUNE_PILLARS.forEach((p) => unregisterVirtualLight(`rune_light_${p.id}`));
       removeCollidersByPrefix('df_');
       interactableRegistry.delete('campfire_rest');
       interactableRegistry.delete('forest_campsite_chest');
@@ -222,8 +270,8 @@ export function DarkForestAndRuins() {
         </mesh>
         <GLTFProp model="barrel" position={[2.2, 0, -1.1]} scale={0.95} />
         <GLTFProp model="crate" position={[2.6, 0, 0.4]} rotation={[0, 0.5, 0]} scale={0.78} />
-        <GLTFProp model="dryBranches" position={[-1.8, 0, 2.2]} scale={1.0} />
-        <GLTFProp model="stump" position={[3.2, 0, 1.8]} scale={1.15} />
+        <GLTFProp model="dryBranches" position={[-1.8, 0, 2.2]} scale={1.0} castShadow={false} />
+        <LowPolyBarkStump position={[3.2, 0, 1.8]} scale={1.15} barkMap={barkMap} barkNrm={barkNrm} />
         <GLTFProp model="bucket" position={[-1.2, 0, -1.8]} scale={0.9} />
         <group position={[1.1, 0, 2.2]} rotation={[0, -0.45, 0]}>
           <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
@@ -334,7 +382,6 @@ export function DarkForestAndRuins() {
               toneMapped={false}
             />
           </mesh>
-          <pointLight position={[0, 2.0, 1.1]} color="#ff8e3e" intensity={7} distance={10} decay={2} />
         </group>
 
         {/* Three interactive Rune Pillars */}
@@ -375,7 +422,6 @@ export function DarkForestAndRuins() {
                   toneMapped={false}
                 />
               </mesh>
-              {lit && <pointLight position={[0, 3.4, 0]} color="#ff9642" intensity={12} distance={14} decay={2} />}
             </group>
           );
         })}
@@ -427,8 +473,8 @@ export function DarkForestAndRuins() {
             <boxGeometry args={[5.4, 4.4, 0.65]} />
             <meshStandardMaterial map={oldStoneTex.map} roughness={0.95} color="#4e545e" />
           </mesh>
-          <RuinTorch position={[-3.3, 0, 1.2]} />
-          <RuinTorch position={[3.3, 0, 1.2]} />
+          <RuinTorch id="ruin_torch_l" position={[-3.3, 0, 1.2]} />
+          <RuinTorch id="ruin_torch_r" position={[3.3, 0, 1.2]} />
         </group>
 
         {/* Ancient Altar & Lantern of Dawn Relic */}
@@ -448,12 +494,6 @@ export function DarkForestAndRuins() {
                   toneMapped={false}
                 />
               </mesh>
-              <pointLight
-                color="#ffb44c"
-                intensity={ruinsChamberOpen ? 16 : 3}
-                distance={14}
-                decay={2}
-              />
             </group>
           )}
         </group>

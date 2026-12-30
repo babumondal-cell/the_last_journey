@@ -92,8 +92,8 @@ const FALL_FRAG = /* glsl */ `
 
 export function WaterSystem() {
   const riverGeo = useMemo(() => {
-    const segX = 140;
-    const segZ = 14;
+    const segX = 96;
+    const segZ = 8;
     const halfWidth = 8.4;
     const geo = new THREE.PlaneGeometry(240, halfWidth * 2, segX, segZ);
     geo.rotateX(-Math.PI / 2);

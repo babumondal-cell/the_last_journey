@@ -42,36 +42,36 @@ function getMedievalPalette(): Record<string, THREE.MeshStandardMaterial> {
   if (cachedPalette) return cachedPalette;
 
   cachedPalette = {
-    oak: createPBRMaterial('oak_planks', { repeat: [1, 1], color: '#cbb9a2', roughness: 0.9, normalScale: 1.35, aoIntensity: 0 }),
-    oakLight: createPBRMaterial('oak_planks', { repeat: [1, 1], color: '#dfd0bc', roughness: 0.88, normalScale: 1.25, aoIntensity: 0 }),
-    oakDark: createPBRMaterial('grey_planks', { repeat: [1, 1], color: '#9c8b78', roughness: 0.92, normalScale: 1.4, aoIntensity: 0 }),
-    plaster: createPBRMaterial('plaster', { repeat: [1, 1], color: '#ded4bf', roughness: 0.95, normalScale: 1.25, aoIntensity: 0 }),
-    beige: createPBRMaterial('plaster', { repeat: [1, 1], color: '#d0c4ac', roughness: 0.95, normalScale: 1.2, aoIntensity: 0 }),
-    stoneLight: createPBRMaterial('old_stone', { repeat: [1, 1], color: '#cec8be', roughness: 0.94, normalScale: 1.4, aoIntensity: 0 }),
-    stoneDark: createPBRMaterial('mossy_stone', { repeat: [1, 1], color: '#b4b8aa', roughness: 0.95, normalScale: 1.45, aoIntensity: 0 }),
-    roofThatch: createPBRMaterial('thatch_roof', { repeat: [1, 1], color: '#b8a07a', roughness: 0.97, normalScale: 1.45, aoIntensity: 0 }),
-    roofSlate: createPBRMaterial('slate_roof', { repeat: [1, 1], color: '#929b9f', roughness: 0.9, normalScale: 1.35, aoIntensity: 0 }),
-    roofWarm: createPBRMaterial('slate_roof', { repeat: [1, 1], color: '#a87d68', roughness: 0.92, normalScale: 1.35, aoIntensity: 0 }),
-    fabric: createPBRMaterial('plaster', { repeat: [1, 1], color: '#8f5b46', roughness: 0.98, normalScale: 0.65, aoIntensity: 0 }),
-    fabricAlt: createPBRMaterial('plaster', { repeat: [1, 1], color: '#5b6c52', roughness: 0.98, normalScale: 0.65, aoIntensity: 0 }),
+    oak: createPBRMaterial('oak_planks', { repeat: [1, 1], color: '#6e5842', roughness: 0.92, normalScale: 1.4, aoIntensity: 0 }),
+    oakLight: createPBRMaterial('oak_planks', { repeat: [1, 1], color: '#8a7257', roughness: 0.9, normalScale: 1.3, aoIntensity: 0 }),
+    oakDark: createPBRMaterial('grey_planks', { repeat: [1, 1], color: '#4d3f31', roughness: 0.94, normalScale: 1.45, aoIntensity: 0 }),
+    plaster: createPBRMaterial('plaster', { repeat: [1, 1], color: '#bcae96', roughness: 0.96, normalScale: 1.3, aoIntensity: 0 }),
+    beige: createPBRMaterial('plaster', { repeat: [1, 1], color: '#a89c84', roughness: 0.96, normalScale: 1.25, aoIntensity: 0 }),
+    stoneLight: createPBRMaterial('old_stone', { repeat: [1, 1], color: '#9c968d', roughness: 0.95, normalScale: 1.45, aoIntensity: 0 }),
+    stoneDark: createPBRMaterial('mossy_stone', { repeat: [1, 1], color: '#7a8072', roughness: 0.96, normalScale: 1.5, aoIntensity: 0 }),
+    roofThatch: createPBRMaterial('thatch_roof', { repeat: [1, 1], color: '#8a7656', roughness: 0.98, normalScale: 1.45, aoIntensity: 0 }),
+    roofSlate: createPBRMaterial('slate_roof', { repeat: [1, 1], color: '#5f6870', roughness: 0.92, normalScale: 1.4, aoIntensity: 0 }),
+    roofWarm: createPBRMaterial('slate_roof', { repeat: [1, 1], color: '#7d5948', roughness: 0.93, normalScale: 1.35, aoIntensity: 0 }),
+    fabric: createPBRMaterial('plaster', { repeat: [1, 1], color: '#6e4031', roughness: 0.98, normalScale: 0.65, aoIntensity: 0 }),
+    fabricAlt: createPBRMaterial('plaster', { repeat: [1, 1], color: '#44543d', roughness: 0.98, normalScale: 0.65, aoIntensity: 0 }),
     windowGlow: new THREE.MeshStandardMaterial({
-      color: '#ffdb9e',
-      emissive: '#ff9b3d',
-      emissiveIntensity: 1.25,
-      roughness: 0.25,
-      metalness: 0.3,
+      color: '#ffda9b',
+      emissive: '#ff9635',
+      emissiveIntensity: 1.15,
+      roughness: 0.28,
+      metalness: 0.25,
       toneMapped: false,
     }),
     metal: new THREE.MeshStandardMaterial({
-      color: '#464440',
-      roughness: 0.48,
-      metalness: 0.8,
+      color: '#383633',
+      roughness: 0.5,
+      metalness: 0.78,
     }),
   };
   // Clear aoMap when geometries only carry primary UV channel (prevents black corner quoins!)
   Object.values(cachedPalette).forEach((m) => {
     m.aoMap = null;
-    m.envMapIntensity = 0.72;
+    m.envMapIntensity = 0.46;
   });
   return cachedPalette;
 }

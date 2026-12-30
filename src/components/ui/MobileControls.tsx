@@ -200,6 +200,7 @@ export function MobileControls() {
   const loadingVisible = useLoadingStore((s) => s.visible);
 
   const [runLatched, setRunLatched] = useState(false);
+  const [crouchLatched, setCrouchLatched] = useState(false);
 
   const shouldShow =
     phase === 'playing' &&
@@ -309,6 +310,26 @@ export function MobileControls() {
             </div>
           ) : (
             <div className="flex items-center gap-2.5">
+              {/* Crouch toggle */}
+              <button
+                data-active={crouchLatched}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  const next = !crouchLatched;
+                  setCrouchLatched(next);
+                  mobileInput.crouchLatched = next;
+                  if (next) {
+                    setRunLatched(false);
+                    mobileInput.runLatched = false;
+                  }
+                }}
+                className="mobile-btn touch-none-strict w-12 h-12 rounded-full flex flex-col items-center justify-center gap-0.5"
+                aria-label="Toggle crouch"
+              >
+                <ArrowDown className={`w-3.5 h-3.5 ${crouchLatched ? 'text-[#ffe08a]' : 'text-[#d6b16a]'}`} />
+                <span className="text-[8px] uppercase tracking-wider">{crouchLatched ? 'Low' : 'Crouch'}</span>
+              </button>
+
               {/* Run toggle */}
               <button
                 data-active={runLatched}
@@ -317,6 +338,10 @@ export function MobileControls() {
                   const next = !runLatched;
                   setRunLatched(next);
                   mobileInput.runLatched = next;
+                  if (next) {
+                    setCrouchLatched(false);
+                    mobileInput.crouchLatched = false;
+                  }
                 }}
                 className="mobile-btn touch-none-strict w-14 h-14 rounded-full flex flex-col items-center justify-center gap-0.5"
                 aria-label="Toggle run"

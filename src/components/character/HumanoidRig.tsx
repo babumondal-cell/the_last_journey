@@ -1121,7 +1121,7 @@ export function EliasTraveler({
     const desired =
       animState === 'run' || animState === 'swim'
         ? 'Run'
-        : animState === 'walk' || animState === 'shallow_walk' || animState === 'climb_out'
+        : animState === 'walk' || animState === 'shallow_walk' || animState === 'climb_out' || animState === 'crouch_walk'
           ? 'Walk'
           : 'Idle';
     if (activeMixamoRef.current === desired) return;
@@ -1143,26 +1143,32 @@ export function EliasTraveler({
     const dt = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
     const realSpeed = playerRuntime.speed;
+    const isCrouch = animState === 'crouch_idle' || animState === 'crouch_walk';
     const isMoving =
-      (animState === 'walk' || animState === 'run' || animState === 'shallow_walk' || animState === 'climb_out') &&
+      (animState === 'walk' ||
+        animState === 'run' ||
+        animState === 'shallow_walk' ||
+        animState === 'climb_out' ||
+        animState === 'crouch_walk') &&
       realSpeed > 0.25;
     const isRun = animState === 'run' && realSpeed > 5.8;
     const isWading = animState === 'shallow_walk';
 
-    // Advance stride phase strictly proportional to real world speed -> crisp ground contact, zero skating!
+    // Natural athletic stride lengths matched to real speed (fixes frantic 7.4 steps/sec running!)
     if (isMoving) {
-      const strideLen = isRun ? 2.55 : isWading ? 1.95 : 2.1; // meters per full L+R cycle
+      const strideLen = isRun ? 3.75 : isCrouch ? 1.65 : isWading ? 2.0 : 2.18;
       stridePhaseRef.current += (realSpeed / strideLen) * Math.PI * 2 * dt;
     }
     const phase = stridePhaseRef.current;
 
     if (currentActionRef.current) {
-      currentActionRef.current.timeScale = isRun ? 1.1 : isMoving ? 0.96 : 0.85;
+      currentActionRef.current.timeScale = isRun ? 1.05 : isCrouch ? 0.65 : isMoving ? 0.94 : 0.85;
     }
 
-    // Whole-body pitch & weighty vertical hip bob synced directly to step contact phase
+    // Whole-body pitch, torso twist & physics-accurate hip compression/flight bob
     if (bodyPivotRef.current) {
       let targetRotX = 0;
+      let targetRotY = 0;
       let targetY = 0;
       if (animState === 'swim') {
         targetRotX = 1.18;
@@ -1180,14 +1186,29 @@ export function EliasTraveler({
         targetRotX = 0.34;
         targetY = 0.12;
       } else if (animState === 'jump' || animState === 'fall') {
-        targetRotX = 0.1;
+        targetRotX = 0.12;
         targetY = 0.04;
+      } else if (isCrouch) {
+        // Exact knee-flex hip drop (-0.30m) matching crouch_idle & crouch_walk geometry -> soles stay flush on ground!
+        const speedNorm = isMoving ? Math.min(1, realSpeed / 2.6) : 0;
+        targetRotX = isMoving ? 0.34 : 0.28;
+        targetRotY = isMoving ? Math.sin(phase) * 0.055 * speedNorm : 0;
+        targetY = isMoving ? -0.29 + Math.abs(Math.sin(phase)) * 0.026 * speedNorm : -0.3;
       } else if (isMoving) {
-        const speedNorm = Math.min(1, realSpeed / (isRun ? 9.4 : 5.1));
-        targetRotX = isRun ? 0.11 * speedNorm : 0.04 * speedNorm;
-        targetY = (Math.abs(Math.cos(phase)) * (isRun ? 0.065 : 0.038) - (isRun ? 0.025 : 0.015)) * speedNorm;
+        const speedNorm = Math.min(1, realSpeed / (isRun ? 8.4 : 5.1));
+        if (isRun) {
+          // Real runner dips lowest at mid-stance (cos=±1) and rises slightly at flight (sin=±1)!
+          targetRotX = 0.21 * speedNorm;
+          targetRotY = Math.sin(phase) * 0.08 * speedNorm;
+          targetY = (Math.abs(Math.sin(phase)) * 0.075 - 0.042) * speedNorm;
+        } else {
+          targetRotX = 0.045 * speedNorm;
+          targetRotY = Math.sin(phase) * 0.035 * speedNorm;
+          targetY = (Math.abs(Math.sin(phase)) * 0.032 - 0.014) * speedNorm;
+        }
       }
       bodyPivotRef.current.rotation.x = THREE.MathUtils.lerp(bodyPivotRef.current.rotation.x, targetRotX, 1 - Math.exp(-dt * 10));
+      bodyPivotRef.current.rotation.y = THREE.MathUtils.lerp(bodyPivotRef.current.rotation.y, targetRotY, 1 - Math.exp(-dt * 12));
       bodyPivotRef.current.position.y = THREE.MathUtils.lerp(bodyPivotRef.current.position.y, targetY, 1 - Math.exp(-dt * 12));
       bodyPivotRef.current.updateMatrixWorld(true);
     }
@@ -1288,21 +1309,60 @@ export function EliasTraveler({
       _lFootDir.set(0.0, 0.0, 1.0);
       _rFootDir.set(0.0, 0.0, 1.0);
       if (bones.Head) bones.Head.rotation.x = THREE.MathUtils.lerp(bones.Head.rotation.x, 0.34, k);
-    } else if (isMoving) {
-      // Natural human heel-to-toe gait!
-      const speedNorm = THREE.MathUtils.clamp(realSpeed / (isRun ? 9.4 : 5.1), 0.35, 1.15);
-      const thighAmp = (isRun ? 0.62 : isWading ? 0.52 : 0.42) * speedNorm;
-      const kneeLiftAmp = (isRun ? 0.85 : isWading ? 0.72 : 0.48) * speedNorm;
+    } else if (animState === 'crouch_idle') {
+      // Grounded low medieval crouch stance: knees deeply flexed, feet planted flat, arms poised low
+      const breath = Math.sin(t * 1.8) * 0.018;
+      _lArmDir.set(0.28, -0.78, 0.34 + breath);
+      _rArmDir.set(-0.28, -0.78, 0.34 - breath);
+      _lForeDir.set(0.14, -0.45, 0.86);
+      _rForeDir.set(-0.14, -0.45, 0.86);
 
+      _lThighDir.set(0.08, -0.56, 0.83);
+      _rThighDir.set(-0.08, -0.60, 0.80);
+      _lShinDir.set(0.02, -0.78, -0.62);
+      _rShinDir.set(-0.02, -0.76, -0.64);
+      _lFootDir.set(0.0, 0.0, 1.0);
+      _rFootDir.set(0.0, 0.0, 1.0);
+    } else if (animState === 'crouch_walk' && isMoving) {
+      // Deliberate stealthy crouched creep: bent knees match -0.29m hip drop smoothly with zero sinking!
+      const speedNorm = THREE.MathUtils.clamp(realSpeed / 2.6, 0.35, 1.05);
       const sL = Math.sin(phase);
       const sR = Math.sin(phase + Math.PI);
-      // Swing knee flexes strictly as leg travels forward past mid-stance -> lifting foot cleanly off ground!
       const liftL = Math.max(0, Math.cos(phase));
       const liftR = Math.max(0, Math.cos(phase + Math.PI));
 
-      // Back knee folds slightly during push-off as well
-      const backBendL = Math.max(0, -sL) * (isRun ? 0.52 : 0.22);
-      const backBendR = Math.max(0, -sR) * (isRun ? 0.52 : 0.22);
+      const lThighFwd = 0.9 + sL * 0.3 * speedNorm;
+      const rThighFwd = 0.9 + sR * 0.3 * speedNorm;
+      _lThighDir.set(0.07, -Math.cos(lThighFwd), Math.sin(lThighFwd));
+      _rThighDir.set(-0.07, -Math.cos(rThighFwd), Math.sin(rThighFwd));
+
+      const lShinAng = lThighFwd - (1.64 + liftL * 0.24 * speedNorm);
+      const rShinAng = rThighFwd - (1.64 + liftR * 0.24 * speedNorm);
+      _lShinDir.set(0.02, -Math.cos(lShinAng), Math.sin(lShinAng));
+      _rShinDir.set(-0.02, -Math.cos(rShinAng), Math.sin(rShinAng));
+
+      const lFP = THREE.MathUtils.clamp(sL * 0.16, -0.22, 0.2);
+      const rFP = THREE.MathUtils.clamp(sR * 0.16, -0.22, 0.2);
+      _lFootDir.set(0.0, Math.sin(lFP), Math.cos(lFP));
+      _rFootDir.set(0.0, Math.sin(rFP), Math.cos(rFP));
+
+      _lArmDir.set(0.28, -0.78, 0.26 - sL * 0.22 * speedNorm);
+      _rArmDir.set(-0.28, -0.78, 0.26 - sR * 0.22 * speedNorm);
+      _lForeDir.set(0.14, -0.44, 0.86 - sL * 0.16 * speedNorm);
+      _rForeDir.set(-0.14, -0.44, 0.86 - sR * 0.16 * speedNorm);
+    } else if (isMoving) {
+      // Natural athletic human walk & running gait!
+      const speedNorm = THREE.MathUtils.clamp(realSpeed / (isRun ? 8.4 : 5.1), 0.35, 1.12);
+      const thighAmp = (isRun ? 0.68 : isWading ? 0.5 : 0.42) * speedNorm;
+      const kneeLiftAmp = (isRun ? 0.82 : isWading ? 0.72 : 0.46) * speedNorm;
+
+      const sL = Math.sin(phase);
+      const sR = Math.sin(phase + Math.PI);
+      const liftL = Math.max(0, Math.cos(phase));
+      const liftR = Math.max(0, Math.cos(phase + Math.PI));
+
+      const backBendL = Math.max(0, -sL) * (isRun ? 0.58 : 0.22);
+      const backBendR = Math.max(0, -sR) * (isRun ? 0.58 : 0.22);
 
       const bendL = 0.04 + liftL * kneeLiftAmp + backBendL;
       const bendR = 0.04 + liftR * kneeLiftAmp + backBendR;
@@ -1310,27 +1370,33 @@ export function EliasTraveler({
       const lThighFwd = sL * thighAmp;
       const rThighFwd = sR * thighAmp;
 
-      _lThighDir.set(0.02, -Math.cos(lThighFwd), Math.sin(lThighFwd));
-      _rThighDir.set(-0.02, -Math.cos(rThighFwd), Math.sin(rThighFwd));
+      _lThighDir.set(0.025, -Math.cos(lThighFwd), Math.sin(lThighFwd));
+      _rThighDir.set(-0.025, -Math.cos(rThighFwd), Math.sin(rThighFwd));
 
       const lShinAngle = lThighFwd - bendL;
       const rShinAngle = rThighFwd - bendR;
       _lShinDir.set(0.01, -Math.cos(lShinAngle), Math.sin(lShinAngle));
       _rShinDir.set(-0.01, -Math.cos(rShinAngle), Math.sin(rShinAngle));
 
-      // Heel-strike (toe slightly raised when foot forward) -> flat stance -> toe-off (toe tilted down pushing behind)
-      const lFootPitch = THREE.MathUtils.clamp(sL * 0.28 - liftL * 0.14, -0.36, 0.28);
-      const rFootPitch = THREE.MathUtils.clamp(sR * 0.28 - liftR * 0.14, -0.36, 0.28);
+      const lFootPitch = THREE.MathUtils.clamp(sL * (isRun ? 0.34 : 0.26) - liftL * 0.14, isRun ? -0.44 : -0.34, 0.3);
+      const rFootPitch = THREE.MathUtils.clamp(sR * (isRun ? 0.34 : 0.26) - liftR * 0.14, isRun ? -0.44 : -0.34, 0.3);
       _lFootDir.set(0.0, Math.sin(lFootPitch), Math.cos(lFootPitch));
       _rFootDir.set(0.0, Math.sin(rFootPitch), Math.cos(rFootPitch));
 
-      // Opposite arm swing synced strictly to leg phase!
-      const armAmp = (isRun ? 0.56 : 0.34) * speedNorm;
-      const elbowFwd = isRun ? 0.72 : 0.32;
-      _lArmDir.set(0.18, -0.96, -sL * armAmp);
-      _rArmDir.set(-0.18, -0.96, -sR * armAmp);
-      _lForeDir.set(0.12, -0.84, -sL * armAmp * 1.15 + elbowFwd);
-      _rForeDir.set(-0.12, -0.84, -sR * armAmp * 1.15 + elbowFwd);
+      if (isRun) {
+        // Athletic pumping bent elbows (~85-95 deg) opposing leg phase cleanly
+        const armSwing = 0.72 * speedNorm;
+        _lArmDir.set(0.24, -0.82, -sL * armSwing);
+        _rArmDir.set(-0.24, -0.82, -sR * armSwing);
+        _lForeDir.set(0.08, -0.18 + Math.max(0, -sL) * 0.28, 0.94);
+        _rForeDir.set(-0.08, -0.18 + Math.max(0, -sR) * 0.28, 0.94);
+      } else {
+        const armAmp = 0.34 * speedNorm;
+        _lArmDir.set(0.18, -0.96, -sL * armAmp);
+        _rArmDir.set(-0.18, -0.96, -sR * armAmp);
+        _lForeDir.set(0.12, -0.84, -sL * armAmp * 1.15 + 0.32);
+        _rForeDir.set(-0.12, -0.84, -sR * armAmp * 1.15 + 0.32);
+      }
     } else {
       // Relaxed grounded idle stance: feet planted flat shoulder-width apart, arms resting naturally at sides
       const breath = Math.sin(t * 1.45) * 0.025;
@@ -1361,9 +1427,9 @@ export function EliasTraveler({
     aimBoneWithRef(bones.LeftFoot, root, _lFootDir, _tmpUpRef, k);
     aimBoneWithRef(bones.RightFoot, root, _rFootDir, _tmpUpRef, k);
 
-    // Natural anatomical finger flexion (eliminates stiff flat paddle hands!) — tighter grip when fishing/scooping/reading
+    // Natural anatomical finger flexion (eliminates stiff flat paddle hands!) — grip when fishing, athletic fist when running
     const isGripping = animState === 'fishing' || animState === 'net_scoop' || animState === 'read';
-    const fingerCurlScale = isGripping ? 1.85 : animState === 'swim' || animState === 'dive' ? 0.38 : 1.0;
+    const fingerCurlScale = isGripping ? 1.85 : isRun ? 1.45 : animState === 'swim' || animState === 'dive' ? 0.38 : 1.0;
     const fingerSpec: Array<[string, number]> = [
       ['Index1', 0.16],
       ['Index2', 0.26],
@@ -1394,11 +1460,15 @@ export function EliasTraveler({
       }
     });
 
-    // Natural cloak cloth flutter synced to live realSpeed
+    // Natural cloak cloth flutter synced to live realSpeed & crouch sweep
     if (cloakRef.current) {
-      const speedFactor = Math.min(1, realSpeed / 9);
+      const speedFactor = Math.min(1, realSpeed / 8.4);
+      const crouchLift = isCrouch ? 0.24 : 0;
       cloakRef.current.rotation.x =
-        0.08 + speedFactor * 0.34 + Math.sin(t * (2.6 + speedFactor * 5.2)) * (0.04 + speedFactor * 0.08);
+        0.08 +
+        crouchLift +
+        speedFactor * 0.42 +
+        Math.sin(t * (2.6 + speedFactor * 5.2)) * (0.04 + speedFactor * 0.08);
     }
 
     // Live ARKit facial expressions (blink, smile, sad, fear, determined, talking + eye saccades!)

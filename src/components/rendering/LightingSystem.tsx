@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Environment } from '@react-three/drei';
 import * as THREE from 'three';
 import { LIGHTING_PRESETS, QUALITY_PROFILES } from '../../data/lightingPresets';
+import { WATER_LEVEL, getRiverCenterZ } from '../../data/worldLayout';
 import { useGameStore } from '../../store/useGameStore';
 import { getCachedHDRI } from '../../systems/LoadingManager';
 import { playerRuntime } from '../../utils/playerState';
@@ -102,7 +103,7 @@ export function LightingSystem() {
   const profile = QUALITY_PROFILES[quality];
   const isInterior = currentZone === 'tavern_interior' || currentZone === 'house_interior';
 
-  const { gl, scene } = useThree();
+  const { gl, scene, camera } = useThree();
   const sunRef = useRef<THREE.DirectionalLight>(null);
   const sunTargetRef = useRef<THREE.Object3D>(null);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
@@ -182,7 +183,11 @@ export function LightingSystem() {
     targetSunCol.set(preset.sunColor);
     targetSkyCol.set(preset.hemiSky);
     targetGroundCol.set(preset.hemiGround);
-    targetFogCol.set(isInterior ? '#18120e' : preset.fogColor);
+    const camInRiver =
+      !isInterior &&
+      Math.abs(camera.position.z - getRiverCenterZ(camera.position.x)) < 9.0 &&
+      camera.position.y < WATER_LEVEL - 0.04;
+    targetFogCol.set(camInRiver ? '#1a6d7d' : isInterior ? '#18120e' : preset.fogColor);
     targetTopCol.set(preset.skyTop);
     targetHorizonCol.set(preset.skyHorizon);
     targetFillCol.set(preset.fillColor);
@@ -217,13 +222,14 @@ export function LightingSystem() {
     }
 
     if (fogRef.current) {
-      fogRef.current.color.lerp(targetFogCol, lerpK);
-      const fNear = isInterior ? 8 : preset.fogNear * weatherFogScale * profile.drawDistanceScale;
-      const fFar = isInterior ? 42 : preset.fogFar * weatherFogScale * profile.drawDistanceScale;
-      fogRef.current.near = THREE.MathUtils.lerp(fogRef.current.near, fNear, lerpK);
-      fogRef.current.far = THREE.MathUtils.lerp(fogRef.current.far, fFar, lerpK);
+      const fogRate = camInRiver ? 1 - Math.exp(-dt * 12) : lerpK;
+      fogRef.current.color.lerp(targetFogCol, fogRate);
+      const fNear = camInRiver ? 2.2 : isInterior ? 8 : preset.fogNear * weatherFogScale * profile.drawDistanceScale;
+      const fFar = camInRiver ? 26 : isInterior ? 42 : preset.fogFar * weatherFogScale * profile.drawDistanceScale;
+      fogRef.current.near = THREE.MathUtils.lerp(fogRef.current.near, fNear, fogRate);
+      fogRef.current.far = THREE.MathUtils.lerp(fogRef.current.far, fFar, fogRate);
       if (scene.background instanceof THREE.Color) {
-        scene.background.lerp(targetFogCol, lerpK);
+        scene.background.lerp(targetFogCol, fogRate);
       } else {
         scene.background = targetFogCol.clone();
       }

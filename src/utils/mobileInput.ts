@@ -6,6 +6,7 @@ export const mobileInput = {
   magnitude: 0, // 0 .. 1 analog strength
   runHeld: false,
   runLatched: false,
+  crouchLatched: false,
   jumpPressed: false,
   surfaceHeld: false, // Space / Swim Up / Climb Out
   diveHeld: false, // Ctrl / Dive

@@ -60,8 +60,26 @@ const WATER_FRAG = /* glsl */ `
     float c2 = noise(flowB * 2.1 - vec2(ripple * 0.5));
     float caustic = smoothstep(0.66, 0.86, c1 * 0.52 + c2 * 0.48);
 
-    vec3 nrm = normalize(vec3((n1 - 0.5) * 0.48, 1.0, (n2 - 0.5) * 0.54));
+    vec3 rawNrm = normalize(vec3((n1 - 0.5) * 0.48, 1.0, (n2 - 0.5) * 0.54));
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
+
+    if (!gl_FrontFacing) {
+      // Camera is BELOW water looking UP: render shimmering translucent underwater surface ceiling!
+      vec3 uNrm = -rawNrm;
+      float upDot = max(dot(viewDir, uNrm), 0.0);
+      // Snell's window lets warm sunlight & sky glow through directly overhead; total internal reflection turns teal at shallow angles
+      float snell = smoothstep(0.28, 0.72, upDot);
+      vec3 deepUnder = mix(vec3(0.06, 0.34, 0.42), vec3(0.18, 0.62, 0.68), ripple);
+      vec3 skyThrough = mix(vec3(0.42, 0.80, 0.90), uSunColor * 1.05, 0.25);
+      vec3 colUnder = mix(deepUnder, skyThrough, snell * 0.68);
+      colUnder += vec3(0.26, 0.48, 0.52) * caustic * 0.62;
+      colUnder = mix(colUnder, vec3(0.86, 0.96, 1.0), foam * 0.35);
+      float alphaUnder = mix(0.82, 0.42, snell);
+      gl_FragColor = vec4(colUnder, alphaUnder);
+      return;
+    }
+
+    vec3 nrm = rawNrm;
     float fresnel = pow(1.0 - max(dot(viewDir, nrm), 0.0), 2.5);
 
     vec3 baseCol = mix(uDeepColor, uShallowColor, clamp(edgeDist * 0.82 + ripple * 0.30, 0.0, 1.0));
@@ -121,6 +139,7 @@ export function WaterSystem() {
         fragmentShader: WATER_FRAG,
         transparent: true,
         depthWrite: false,
+        side: THREE.DoubleSide,
         uniforms: {
           uTime: { value: 0 },
           uSunDir: { value: new THREE.Vector3(0.7, 0.5, 0.4).normalize() },

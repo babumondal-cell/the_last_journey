@@ -5,6 +5,8 @@ export type PlayerAnimState =
   | 'idle'
   | 'walk'
   | 'run'
+  | 'crouch_idle'
+  | 'crouch_walk'
   | 'jump'
   | 'fall'
   | 'land'
@@ -55,6 +57,8 @@ export const playerRuntime = {
   verticalVel: 0,
   grounded: true,
   isRunning: false,
+  isCrouching: false,
+  crouchToggled: false,
   waterState: 'dry' as WaterState,
   waterDepth: 0,
   isDiving: false,

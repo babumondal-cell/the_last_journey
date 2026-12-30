@@ -329,6 +329,7 @@ export function HUD() {
           <div className="hidden sm:flex text-[10px] tracking-[0.16em] uppercase text-[#d8cbb2]/65 flex-wrap justify-center gap-3">
             <span>WASD Move/Swim</span>
             <span>Shift Run</span>
+            <span>C/Ctrl Crouch</span>
             <span>Space Jump/Surface</span>
             <span>Ctrl Dive</span>
             <span>E Interact</span>

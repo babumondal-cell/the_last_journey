@@ -29,9 +29,10 @@ import { EliasTraveler } from './HumanoidRig';
 
 const GRAVITY = -22;
 const WALK_SPEED = 5.1;
+const CROUCH_SPEED = 2.6;
 const SHALLOW_SPEED = 3.4;
 const SWIM_SPEED = 4.0;
-const RUN_SPEED = 9.4;
+const RUN_SPEED = 8.4;
 const JUMP_VEL = 8.4;
 const MAX_SLOPE = 0.88; // Prevents walking up sheer rocky cliffs (~41°)
 
@@ -284,13 +285,20 @@ export function PlayerController() {
         else if (s.showMap) s.toggleMap(false);
         else s.toggleSettings();
       }
-      if (code === 'KeyC' && s.introCutsceneActive) {
-        s.setIntroCutsceneActive(false);
+      if (code === 'KeyC') {
+        if (s.introCutsceneActive) {
+          s.setIntroCutsceneActive(false);
+        } else if (!s.activeDocumentId && !s.activeDialogueId && !s.showSettings && !s.showMap && !s.showInventory) {
+          playerRuntime.crouchToggled = !playerRuntime.crouchToggled;
+        }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current[e.code] = false;
+    };
+    const onBlur = () => {
+      keysRef.current = {};
     };
 
     const dom = gl.domElement;
@@ -322,6 +330,7 @@ export function PlayerController() {
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     dom.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointermove', onPointerMove);
@@ -329,6 +338,7 @@ export function PlayerController() {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
       dom.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointermove', onPointerMove);
@@ -413,6 +423,7 @@ export function PlayerController() {
     }
     const wantRun = Boolean(k.ShiftLeft || k.ShiftRight || mobileInput.runHeld || mobileInput.runLatched);
     const hasInput = Math.hypot(inX, inZ) > 0.05;
+    const holdCrouch = Boolean(k.ControlLeft || k.ControlRight);
 
     // Cancel gentle idle wait if player walks away; lock movement strictly during cast/bite/reel/scoop
     if (fishingRuntime.active && fishingRuntime.mode === 'waiting' && hasInput) {
@@ -440,6 +451,20 @@ export function PlayerController() {
     playerRuntime.waterDepth = depth;
     const isSwimming = !playerRuntime.inInterior && !onBridge && depth >= 1.05;
 
+    // Auto-stand from crouch when sprinting, jumping, swimming, sitting, or fishing!
+    if ((wantRun && hasInput) || isSwimming || isSittingAtFire || fishingRuntime.active || k.Space || mobileInput.jumpPressed) {
+      playerRuntime.crouchToggled = false;
+      mobileInput.crouchLatched = false;
+    }
+    const isCrouching =
+      !isSwimming &&
+      !isSittingAtFire &&
+      !fishingRuntime.active &&
+      playerRuntime.grounded &&
+      !wantRun &&
+      (playerRuntime.crouchToggled || holdCrouch || mobileInput.crouchLatched);
+    playerRuntime.isCrouching = isCrouching;
+
     forwardRef.current.set(Math.sin(playerRuntime.camYaw), 0, Math.cos(playerRuntime.camYaw)).normalize();
     rightRef.current.set(-forwardRef.current.z, 0, forwardRef.current.x).normalize();
 
@@ -451,6 +476,8 @@ export function PlayerController() {
 
     const maxSpd = isSwimming
       ? SWIM_SPEED
+      : isCrouching
+      ? CROUCH_SPEED
       : !onBridge && depth >= 0.22
       ? SHALLOW_SPEED
       : wantRun
@@ -458,9 +485,9 @@ export function PlayerController() {
       : WALK_SPEED;
 
     const targetSpeed = hasInput && !isSittingAtFire ? maxSpd * analogMag : 0;
-    const accelRate = isSwimming ? 5.2 : hasInput ? 10.5 : 12.5;
+    const accelRate = isSwimming ? 5.2 : hasInput ? (wantRun ? 9.2 : 11.0) : 13.0;
     playerRuntime.speed = THREE.MathUtils.lerp(playerRuntime.speed, targetSpeed, 1 - Math.exp(-dt * accelRate));
-    playerRuntime.isRunning = !isSwimming && depth < 0.22 && wantRun && playerRuntime.speed > 6.2;
+    playerRuntime.isRunning = !isSwimming && !isCrouching && depth < 0.22 && wantRun && playerRuntime.speed > 5.8;
 
     if (playerRuntime.speed > 0.06 && !uiBlocked && !isSittingAtFire) {
       let nx = playerRuntime.x + moveDirRef.current.x * playerRuntime.speed * dt;
@@ -491,7 +518,7 @@ export function PlayerController() {
       }
 
       // Resolve SOLID collisions against rocks, tree trunks, buildings, fences, stalls, carts, walls & closed doors!
-      const col = resolvePlayerCollisions(nx, nz, playerRuntime.y, 0.44, 1.82, playerRuntime.inInterior);
+      const col = resolvePlayerCollisions(nx, nz, playerRuntime.y, 0.44, isCrouching ? 1.18 : 1.82, playerRuntime.inInterior);
       playerRuntime.x = col.x;
       playerRuntime.z = col.z;
       playerRuntime.lastHitId = col.hitId;
@@ -519,7 +546,7 @@ export function PlayerController() {
           waterStepRef.current = 0;
           audioManager.playSfx('splash', 0.36);
         }
-      } else if (playerRuntime.grounded && playerRuntime.speed > 1.2) {
+      } else if (playerRuntime.grounded && playerRuntime.speed > 1.2 && !isCrouching) {
         const surface = playerRuntime.inInterior ? 'wood' : getSurfaceKind(playerRuntime.x, playerRuntime.z);
         audioManager.playFootstep(surface, playerRuntime.isRunning);
       }
@@ -611,7 +638,8 @@ export function PlayerController() {
     else if (playerRuntime.interactTimer > 0) nextAnim = 'interact';
     else if (!playerRuntime.grounded) nextAnim = playerRuntime.verticalVel > 0.4 ? 'jump' : 'fall';
     else if (playerRuntime.landTimer > 0) nextAnim = 'land';
-    else if (playerRuntime.speed > 6.2) nextAnim = 'run';
+    else if (isCrouching) nextAnim = playerRuntime.speed > 0.3 ? 'crouch_walk' : 'crouch_idle';
+    else if (playerRuntime.speed > 5.8) nextAnim = 'run';
     else if (playerRuntime.speed > 0.35) nextAnim = 'walk';
 
     playerRuntime.animState = nextAnim;
@@ -636,7 +664,7 @@ export function PlayerController() {
       const shoulder = playerRuntime.inInterior ? 0.32 : 0.48;
 
       const pivotX = playerRuntime.x + rightRef.current.x * (shoulder * 0.45);
-      const pivotY = playerRuntime.y + 1.48;
+      const pivotY = playerRuntime.y + (playerRuntime.isCrouching ? 1.04 : 1.48);
       const pivotZ = playerRuntime.z + rightRef.current.z * (shoulder * 0.45);
 
       let camX = playerRuntime.x - Math.sin(playerRuntime.camYaw) * horiz + rightRef.current.x * shoulder;

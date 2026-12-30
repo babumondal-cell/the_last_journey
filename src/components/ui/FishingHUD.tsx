@@ -16,6 +16,9 @@ export function FishingHUD() {
   const showSettings = useGameStore((s) => s.showSettings);
   const showMap = useGameStore((s) => s.showMap);
   const showInventory = useGameStore((s) => s.showInventory);
+  const isTouchDevice = useGameStore((s) => s.isTouchDevice);
+  const touchControlsMode = useGameStore((s) => s.touchControlsMode);
+  const showTouchUI = touchControlsMode === 'on' || (touchControlsMode === 'auto' && isTouchDevice);
 
   if (
     phase !== 'playing' ||
@@ -30,15 +33,24 @@ export function FishingHUD() {
 
   const isBusy = fishingPhase !== 'idle';
   if (!isBusy && !nearFishSpotId) return null;
+  // On touch/mobile UI, MobileControls renders large dedicated Rod/Net/Reel/Cancel thumb buttons directly!
+  if (showTouchUI && !isBusy) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-24 sm:bottom-[6.75rem] z-30 flex flex-col items-center px-4">
+    <div
+      className={`pointer-events-none fixed inset-x-0 z-30 flex flex-col items-center px-4 ${
+        showTouchUI ? 'top-20 sm:top-6' : 'bottom-24 sm:bottom-[6.75rem]'
+      }`}
+    >
       <div className="pointer-events-auto glass-panel rounded-sm px-4 py-2.5 border-[#d6b16a]/55 flex flex-col items-center gap-2 max-w-sm w-full animate-fade-up">
         {!isBusy ? (
           <div className="flex items-center justify-between gap-2 w-full">
             <div className="flex items-center gap-1.5">
               <button
-                onClick={() => setFishingGear('rod')}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setFishingGear('rod');
+                }}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border text-[10px] uppercase tracking-[0.14em] transition ${
                   fishingGear === 'rod'
                     ? 'border-[#e6c57a] bg-[#d6b16a]/25 text-[#faf0da]'
@@ -49,7 +61,10 @@ export function FishingHUD() {
                 Rod [F]
               </button>
               <button
-                onClick={() => setFishingGear('net')}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setFishingGear('net');
+                }}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border text-[10px] uppercase tracking-[0.14em] transition ${
                   fishingGear === 'net'
                     ? 'border-[#e6c57a] bg-[#d6b16a]/25 text-[#faf0da]'
@@ -62,11 +77,11 @@ export function FishingHUD() {
             </div>
 
             <button
-              onClick={() =>
-                fishingGear === 'rod'
-                  ? fishingActions.startRodCast()
-                  : fishingActions.startNetAction()
-              }
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                if (fishingGear === 'rod') fishingActions.startRodCast();
+                else fishingActions.startNetAction();
+              }}
               className="flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-sm border border-[#e6c57a]/75 bg-[#d6b16a]/22 hover:bg-[#d6b16a]/38 font-display text-[10px] tracking-[0.18em] uppercase text-[#faf1de] transition"
             >
               <Anchor className="w-3.5 h-3.5" />
@@ -85,13 +100,18 @@ export function FishingHUD() {
               >
                 {fishingMessage}
               </span>
-              <button
-                onClick={() => fishingActions.cancelFishing()}
-                className="p-1 text-[#cbbda4] hover:text-white transition"
-                aria-label="Stop fishing"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              {!showTouchUI && (
+                <button
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    fishingActions.cancelFishing();
+                  }}
+                  className="p-1 text-[#cbbda4] hover:text-white transition"
+                  aria-label="Stop fishing"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
 
             {fishingPhase === 'reeling' && (
@@ -106,7 +126,7 @@ export function FishingHUD() {
               </div>
             )}
 
-            {(fishingPhase === 'bite' || fishingPhase === 'reeling') && (
+            {!showTouchUI && (fishingPhase === 'bite' || fishingPhase === 'reeling') && (
               <button
                 onPointerDown={() => {
                   if (fishingPhase === 'bite') fishingRuntime.strikePressed = true;

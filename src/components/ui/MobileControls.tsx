@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Fish,
   Footprints,
   Hand,
   RotateCcw,
@@ -12,7 +13,8 @@ import {
 import { useGameStore } from '../../store/useGameStore';
 import { useLoadingStore } from '../../store/useLoadingStore';
 import { mobileInput, resetMobileInput } from '../../utils/mobileInput';
-import { interactableRegistry, playerRuntime } from '../../utils/playerState';
+import { fishingRuntime, interactableRegistry, playerRuntime } from '../../utils/playerState';
+import { fishingActions } from '../world/FishingSystem';
 
 const JOY_MAX_RADIUS = 44;
 const JOY_DEADZONE = 0.1;
@@ -197,6 +199,8 @@ export function MobileControls() {
   const showGallery = useGameStore((s) => s.showGallery);
   const showMap = useGameStore((s) => s.showMap);
   const showInventory = useGameStore((s) => s.showInventory);
+  const nearFishSpotId = useGameStore((s) => s.nearFishSpotId);
+  const fishingPhase = useGameStore((s) => s.fishingPhase);
   const loadingVisible = useLoadingStore((s) => s.visible);
 
   const [runLatched, setRunLatched] = useState(false);
@@ -220,6 +224,7 @@ export function MobileControls() {
   if (!shouldShow) return null;
 
   const inDeepWater = waterState === 'deep' || waterState === 'underwater';
+  const isFishingBusy = fishingPhase !== 'idle';
 
   const triggerInteract = () => {
     if (isSittingAtFire) {
@@ -264,7 +269,72 @@ export function MobileControls() {
             </button>
           )}
 
-          {inDeepWater ? (
+          {/* Mobile Fishing Rod & Net buttons (replaces F / N keyboard keys whenever near the river!) */}
+          {!inDeepWater && !isFishingBusy && nearFishSpotId && (
+            <div className="flex items-center gap-2">
+              <button
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  fishingActions.startRodCast();
+                }}
+                className="mobile-btn touch-none-strict flex items-center gap-1.5 px-3.5 py-2 rounded-full border-[#e6c57a]/75 bg-[#201910]/68"
+                aria-label="Cast fishing rod"
+              >
+                <Fish className="w-4 h-4 text-[#f0cf80]" />
+                <span className="font-display text-[10px] tracking-[0.14em] uppercase">Rod</span>
+              </button>
+              <button
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  fishingActions.startNetAction();
+                }}
+                className="mobile-btn touch-none-strict flex items-center gap-1.5 px-3.5 py-2 rounded-full border-[#8fd4e0]/70 bg-[#102024]/68"
+                aria-label="Use fishing net"
+              >
+                <Waves className="w-4 h-4 text-[#9be2ec]" />
+                <span className="font-display text-[10px] tracking-[0.14em] uppercase">Net</span>
+              </button>
+            </div>
+          )}
+
+          {isFishingBusy ? (
+            <div className="flex items-center gap-2.5">
+              <button
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  fishingActions.cancelFishing();
+                }}
+                className="mobile-btn touch-none-strict w-12 h-12 rounded-full flex items-center justify-center"
+                aria-label="Stop fishing"
+              >
+                <X className="w-5 h-5 text-[#e8dcc4]" />
+              </button>
+
+              {(fishingPhase === 'bite' || fishingPhase === 'reeling') && (
+                <button
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    if (fishingPhase === 'bite') fishingRuntime.strikePressed = true;
+                    fishingRuntime.reelHeld = true;
+                  }}
+                  onPointerUp={() => {
+                    fishingRuntime.reelHeld = false;
+                  }}
+                  onPointerCancel={() => {
+                    fishingRuntime.reelHeld = false;
+                  }}
+                  className="mobile-btn touch-none-strict w-20 h-20 rounded-full flex flex-col items-center justify-center gap-0.5 border-[#ffe082]/90 bg-[#d6b16a]/38 shadow-[0_0_24px_rgba(255,224,130,0.45)]"
+                  aria-label={fishingPhase === 'bite' ? 'Strike fish' : 'Hold to reel'}
+                >
+                  <Fish className="w-6 h-6 text-[#fff0be]" />
+                  <span className="font-display text-[9px] uppercase tracking-wider text-[#fff5dc]">
+                    {fishingPhase === 'bite' ? 'Strike!' : 'Reel'}
+                  </span>
+                </button>
+              )}
+            </div>
+          ) : inDeepWater ? (
             <div className="flex items-center gap-2.5">
               {/* Dive */}
               <button

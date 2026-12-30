@@ -5,7 +5,244 @@ import * as THREE from 'three';
 import { SkeletonUtils } from 'three-stdlib';
 import { useGameStore, type FacialExpressionId } from '../../store/useGameStore';
 import { MODEL_PATHS, useCachedGLTF } from '../../systems/ModelAssets';
+import { getOrStartTexture } from '../../systems/LoadingManager';
 import { fishingRuntime, playerRuntime, type PlayerAnimState } from '../../utils/playerState';
+
+// Builds a true FLAT beveled leather shoulder strap ribbon aligned along a torso CatmullRomCurve3
+function createFlatStrapGeometry(
+  curve: THREE.CatmullRomCurve3,
+  width = 0.044,
+  thickness = 0.008,
+  segs = 22
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const p = new THREE.Vector3();
+  const tan = new THREE.Vector3();
+  const normalOut = new THREE.Vector3();
+  const side = new THREE.Vector3();
+
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    curve.getPointAt(t, p);
+    curve.getTangentAt(t, tan).normalize();
+    // Outward vector from torso center line so the flat face hugs chest/shoulder naturally
+    normalOut.set(p.x, 0.25, p.z).normalize();
+    side.crossVectors(tan, normalOut).normalize();
+    normalOut.crossVectors(side, tan).normalize();
+
+    const hw = width * 0.5;
+    const ht = thickness * 0.5;
+    const corners = [
+      p.clone().addScaledVector(side, -hw).addScaledVector(normalOut, ht),
+      p.clone().addScaledVector(side, hw).addScaledVector(normalOut, ht),
+      p.clone().addScaledVector(side, hw).addScaledVector(normalOut, -ht),
+      p.clone().addScaledVector(side, -hw).addScaledVector(normalOut, -ht),
+    ];
+    for (let c = 0; c < 4; c++) {
+      positions.push(corners[c].x, corners[c].y, corners[c].z);
+      uvs.push(t * 2.2, c === 0 || c === 3 ? 0 : 1);
+    }
+  }
+  for (let i = 0; i < segs; i++) {
+    const a = i * 4;
+    const b = (i + 1) * 4;
+    // Front, Right, Back, Left quads
+    for (let f = 0; f < 4; f++) {
+      const f2 = (f + 1) % 4;
+      indices.push(a + f, b + f, b + f2);
+      indices.push(a + f, b + f2, a + f2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// Smooth sculpted closed medieval leather boot upper (local +Y = heel->toe, +Z = UP, -Z = sole!)
+// Left/right asymmetric forefoot curve, rounded closed toe box, high instep vamp, snug ankle counter.
+function createClosedBootUpperGeo(isLeft: boolean): THREE.BufferGeometry {
+  const lenSegs = 18;
+  const radSegs = 16;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  // In LeftFoot local coords, +X points world -X (right), so outer left edge is -X!
+  const sideFlip = isLeft ? -1 : 1;
+
+  for (let i = 0; i <= lenSegs; i++) {
+    const t = i / lenSegs; // 0 = back heel (-0.068), 1 = rounded closed toe (+0.188)
+    const y = THREE.MathUtils.lerp(-0.068, 0.188, t);
+
+    // Sleek anatomical men's medieval boot width profile (total max width ~9.6cm)
+    let halfW = 0.04;
+    if (t < 0.25) halfW = THREE.MathUtils.lerp(0.036, 0.041, t / 0.25);
+    else if (t < 0.48) halfW = THREE.MathUtils.lerp(0.041, 0.038, (t - 0.25) / 0.23); // arch waist
+    else if (t < 0.72) halfW = THREE.MathUtils.lerp(0.038, 0.048, (t - 0.48) / 0.24); // ball of foot
+    else halfW = 0.048 * Math.pow(Math.max(0.02, Math.cos(((t - 0.72) / 0.28) * Math.PI * 0.495)), 0.72);
+
+    // Subtle outward little-toe asymmetry matching a real human foot
+    const xOffset = sideFlip * Math.sin(t * Math.PI) * 0.004;
+
+    // Slight upward toe spring at very front so walking rolls cleanly
+    const soleZ = -0.104 + Math.pow(Math.max(0, (t - 0.7) / 0.3), 2) * 0.015;
+
+    // Upper vamp height: tall closed ankle collar at back -> sloped instep -> rounded closed toe dome
+    let topZ = -0.02;
+    if (t < 0.28) topZ = THREE.MathUtils.lerp(0.032, 0.022, t / 0.28);
+    else if (t < 0.58) topZ = THREE.MathUtils.lerp(0.022, -0.034, (t - 0.28) / 0.30);
+    else topZ = THREE.MathUtils.lerp(-0.034, -0.082, Math.pow(Math.max(0, (t - 0.58) / 0.42), 0.78));
+
+    const midZ = (soleZ + topZ) * 0.5;
+    const radZ = Math.max(0.006, (topZ - soleZ) * 0.5);
+
+    for (let j = 0; j <= radSegs; j++) {
+      const phi = (j / radSegs) * Math.PI * 2;
+      const s = Math.sin(phi);
+      const c = Math.cos(phi);
+      // Flat sturdy sole bottom (-Z) & fuller sculpted leather dome on top (+Z)
+      const zLocal = c >= 0 ? midZ + c * radZ * 1.06 : THREE.MathUtils.lerp(soleZ, midZ, (c + 1) * 0.65);
+      const xLocal = xOffset + s * halfW * (c >= 0 ? 0.96 : 1.02);
+      positions.push(xLocal, y, zLocal);
+      uvs.push(j / radSegs, t);
+    }
+  }
+
+  const stride = radSegs + 1;
+  for (let i = 0; i < lenSegs; i++) {
+    for (let j = 0; j < radSegs; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + j + 1;
+      const d = i * stride + j + 1;
+      indices.push(a, d, b);
+      indices.push(b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// Anatomical stitched Goodyear-welted boot outsole + distinct stacked heel block
+function createBootSoleGeo(isLeft: boolean): THREE.BufferGeometry {
+  const sideFlip = isLeft ? -1 : 1;
+  const s = new THREE.Shape();
+  s.moveTo(-0.036, -0.068);
+  s.quadraticCurveTo(-0.044, 0.0, -0.039, 0.055);
+  s.quadraticCurveTo(-0.048 + sideFlip * 0.004, 0.115, -0.038 + sideFlip * 0.005, 0.162);
+  s.quadraticCurveTo(0.0 + sideFlip * 0.004, 0.194, 0.038 + sideFlip * 0.005, 0.162);
+  s.quadraticCurveTo(0.05 + sideFlip * 0.004, 0.115, 0.04, 0.055);
+  s.quadraticCurveTo(0.044, 0.0, 0.036, -0.068);
+  s.quadraticCurveTo(0.0, -0.078, -0.036, -0.068);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.014,
+    bevelEnabled: true,
+    bevelSize: 0.003,
+    bevelThickness: 0.003,
+    bevelSegments: 2,
+    curveSegments: 12,
+  });
+  // Slight upward toe spring on front of outsole
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const py = pos.getY(i);
+    if (py > 0.105) {
+      const u = (py - 0.105) / 0.09;
+      pos.setZ(i, pos.getZ(i) + u * u * 0.014);
+    }
+  }
+  geo.translate(0, 0, -0.118);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// Strips bare-skin foot & lower-ankle triangles from Wolf3D_Body so zero toes/skin ever poke out of closed boots!
+function stripFootTrianglesFromSkinnedMesh(mesh: THREE.SkinnedMesh) {
+  const geo = mesh.geometry;
+  const idx = geo.index;
+  const jts = geo.attributes.skinIndex;
+  const wts = geo.attributes.skinWeight;
+  if (!idx || !jts || !wts || !mesh.skeleton) return;
+
+  const footBoneIndices = new Set<number>();
+  mesh.skeleton.bones.forEach((b, bi) => {
+    const n = b.name.toLowerCase();
+    if (n.includes('foot') || n.includes('toe')) footBoneIndices.add(bi);
+  });
+  if (footBoneIndices.size === 0) return;
+
+  const src = idx.array;
+  const kept: number[] = [];
+  const isFootVert = (vi: number) => {
+    // Dominant weight belongs to foot/toe
+    let maxW = -1;
+    let domJ = -1;
+    for (let k = 0; k < 4; k++) {
+      const w = wts.getComponent(vi, k);
+      if (w > maxW) {
+        maxW = w;
+        domJ = jts.getComponent(vi, k);
+      }
+    }
+    return footBoneIndices.has(domJ);
+  };
+
+  for (let i = 0; i < src.length; i += 3) {
+    const a = src[i];
+    const b = src[i + 1];
+    const c = src[i + 2];
+    if (isFootVert(a) || isFootVert(b) || isFootVert(c)) continue;
+    kept.push(a, b, c);
+  }
+  const cloned = geo.clone();
+  cloned.setIndex(kept);
+  cloned.computeBoundingSphere();
+  mesh.geometry = cloned;
+}
+
+// Subtle layered organic hair-clump vertex sculpting directly on Wolf3D_Hair (zero detached plastic cards!)
+function sculptLayeredHairGeometry(rawGeo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geo = rawGeo.clone();
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const nrm = geo.attributes.normal as THREE.BufferAttribute;
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    // Keep forehead & eyes cleanly open — only add tousled layered volume on crown, temples, sides & nape!
+    const eyeGuard = z > 0.065 && y < 1.76 ? THREE.MathUtils.clamp((y - 1.70) / 0.06, 0, 1) : 1.0;
+    const crownMask = THREE.MathUtils.clamp((y - 1.63) / 0.14, 0, 1) * eyeGuard;
+    // Multi-frequency organic layered hair locks (tapered tufts + asymmetry)
+    const tuft1 = Math.sin(x * 46.0 + z * 28.0) * Math.cos(y * 34.0 + x * 18.0);
+    const tuft2 = Math.sin(z * 62.0 - y * 24.0) * 0.55;
+    const crownLift = y > 1.79 ? (y - 1.79) * 0.22 : 0;
+    const disp = (Math.max(-0.2, tuft1 * 0.0058 + tuft2 * 0.0038) + crownLift) * crownMask;
+    pos.setXYZ(
+      i,
+      x + nrm.getX(i) * disp,
+      y + nrm.getY(i) * disp * 0.72 + crownLift * 0.35,
+      z + nrm.getZ(i) * disp
+    );
+  }
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
 
 // Creates a smooth rounded/beveled leather-good or pouch geometry with zero harsh box corners
 function createRoundedBoxGeo(w: number, h: number, d: number, r = 0.028, bevelSegs = 4): THREE.ExtrudeGeometry {
@@ -142,6 +379,14 @@ const _tmpRootQ = new THREE.Quaternion();
 const _tmpLocalDir = new THREE.Vector3();
 const _tmpUp = new THREE.Vector3(0, 1, 0);
 const _tmpTargetQ = new THREE.Quaternion();
+const _tmpBasisX = new THREE.Vector3();
+const _tmpBasisY = new THREE.Vector3();
+const _tmpBasisZ = new THREE.Vector3();
+const _tmpMat4 = new THREE.Matrix4();
+const _tmpFwdRef = new THREE.Vector3(0, 0, 1);
+const _tmpUpRef = new THREE.Vector3(0, 1, 0);
+const _tmpCurlQ = new THREE.Quaternion();
+const _tmpCurlEul = new THREE.Euler();
 const _lArmDir = new THREE.Vector3();
 const _rArmDir = new THREE.Vector3();
 const _lForeDir = new THREE.Vector3();
@@ -160,7 +405,6 @@ function aimBoneLocal(
   slerpAlpha: number
 ) {
   if (!bone || !bone.parent || !characterRoot) return;
-  // Ensure parent world matrix reflects this frame's thigh/upper-arm solve before solving knee/ankle/elbow
   bone.parent.updateWorldMatrix(true, false);
   characterRoot.getWorldQuaternion(_tmpRootQ);
   bone.parent.getWorldQuaternion(_tmpParentQ);
@@ -170,6 +414,37 @@ function aimBoneLocal(
     .applyQuaternion(_tmpRootQ)
     .applyQuaternion(_tmpParentQ.invert());
   _tmpTargetQ.setFromUnitVectors(_tmpUp, _tmpLocalDir);
+  bone.quaternion.slerp(_tmpTargetQ, slerpAlpha);
+  bone.updateMatrixWorld(false);
+}
+
+// Orthonormal roll-locked solver: pins BOTH local +Y (bone direction) AND local +Z (front/up reference)
+// so legs never twist sideways and boot soles (-Z) always sit strictly flat facing DOWN onto the ground!
+function aimBoneWithRef(
+  bone: THREE.Bone | undefined,
+  characterRoot: THREE.Object3D | null,
+  desiredCharY: THREE.Vector3,
+  desiredCharZRef: THREE.Vector3,
+  slerpAlpha: number
+) {
+  if (!bone || !bone.parent || !characterRoot) return;
+  bone.parent.updateWorldMatrix(true, false);
+  characterRoot.getWorldQuaternion(_tmpRootQ);
+  bone.parent.getWorldQuaternion(_tmpParentQ).invert();
+
+  _tmpBasisY.copy(desiredCharY).normalize().applyQuaternion(_tmpRootQ).applyQuaternion(_tmpParentQ);
+  _tmpBasisZ.copy(desiredCharZRef).normalize().applyQuaternion(_tmpRootQ).applyQuaternion(_tmpParentQ);
+  // Orthonormalize: X = Y x Z (right-handed), then Z = X x Y
+  _tmpBasisX.crossVectors(_tmpBasisY, _tmpBasisZ);
+  if (_tmpBasisX.lengthSq() < 1e-6) {
+    _tmpBasisX.set(-1, 0, 0);
+  } else {
+    _tmpBasisX.normalize();
+  }
+  _tmpBasisZ.crossVectors(_tmpBasisX, _tmpBasisY).normalize();
+
+  _tmpMat4.makeBasis(_tmpBasisX, _tmpBasisY, _tmpBasisZ);
+  _tmpTargetQ.setFromRotationMatrix(_tmpMat4);
   bone.quaternion.slerp(_tmpTargetQ, slerpAlpha);
   bone.updateMatrixWorld(false);
 }
@@ -196,20 +471,72 @@ export function EliasTraveler({
 
   const retargetedClips = useMemo(() => retargetMixamoClips(mixamoAnims), [mixamoAnims]);
 
-  const { clonedScene, normScale, offsetY, bones, faceMeshes } = useMemo(() => {
+  const { clonedScene, normScale, offsetY, bones, faceMeshes, createdMaterials, createdGeos, fingerRestQuats } = useMemo(() => {
     const clone = SkeletonUtils.clone(eliasScene);
     clone.updateMatrixWorld(true);
 
+    // Cached high-resolution UV-matched PBR textures (flipY: false matches glTF top-left UV origin!)
+    const loadGLB = (file: string, srgb: boolean) =>
+      getOrStartTexture(`/assets/textures/elias/${file}`, { srgb, flipY: false, anisotropy: 8 });
+
+    const faceAlbedo = loadGLB('face_albedo.jpg', true);
+    const faceNormal = loadGLB('face_normal.jpg', false);
+    const faceRough = loadGLB('face_roughness.jpg', false);
+    const bodyAlbedo = loadGLB('body_albedo.jpg', true);
+    const bodyRough = loadGLB('body_roughness.jpg', false);
+    const eyeAlbedo = loadGLB('eye_albedo.jpg', true);
+    const hairAlbedo = loadGLB('hair_albedo.jpg', true);
+    const hairNormal = loadGLB('hair_normal.jpg', false);
+    const topAlbedo = loadGLB('top_albedo.jpg', true);
+    const topNormal = loadGLB('top_normal.jpg', false);
+    const topRough = loadGLB('top_roughness.jpg', false);
+    const botAlbedo = loadGLB('bottom_albedo.jpg', true);
+    const botNormal = loadGLB('bottom_normal.jpg', false);
+
     const boneMap: Record<string, THREE.Bone> = {};
     const morphMeshes: Array<{ mesh: THREE.Mesh; dict: Record<string, number>; influences: number[] }> = [];
+    const matList: THREE.Material[] = [];
+    const geoList: THREE.BufferGeometry[] = [];
+    const fingerRests: Record<string, THREE.Quaternion> = {};
+
     clone.traverse((child) => {
       if ((child as THREE.Bone).isBone) {
-        boneMap[child.name] = child as THREE.Bone;
+        const b = child as THREE.Bone;
+        boneMap[b.name] = b;
+        // Store rest quaternions for all finger joints so live natural curl never drifts!
+        if (
+          b.name.includes('HandIndex') ||
+          b.name.includes('HandMiddle') ||
+          b.name.includes('HandRing') ||
+          b.name.includes('HandPinky') ||
+          b.name.includes('HandThumb')
+        ) {
+          fingerRests[b.name] = b.quaternion.clone();
+        }
       }
       const mesh = child as THREE.Mesh;
       if (mesh.isMesh) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+
+        // Hide oversized low-cut sandal-like GLB footwear completely (replaced by sculpted closed medieval boots!)
+        if (mesh.name.toLowerCase().includes('footwear')) {
+          mesh.visible = false;
+          return;
+        }
+
+        // Remove bare-skin foot triangles so zero skin can ever poke out through the closed boots
+        if (mesh.name === 'Wolf3D_Body' && (mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+          stripFootTrianglesFromSkinnedMesh(mesh as THREE.SkinnedMesh);
+          geoList.push(mesh.geometry);
+        }
+
+        // Sculpt natural layered volume directly onto Wolf3D_Hair vertices (zero floating plastic planes!)
+        if (mesh.name === 'Wolf3D_Hair' && mesh.geometry) {
+          mesh.geometry = sculptLayeredHairGeometry(mesh.geometry);
+          geoList.push(mesh.geometry);
+        }
+
         if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
           morphMeshes.push({
             mesh,
@@ -217,29 +544,134 @@ export function EliasTraveler({
             influences: mesh.morphTargetInfluences,
           });
         }
+
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         const next = mats.map((raw) => {
-          const m = (raw as THREE.MeshStandardMaterial).clone();
-          const n = (m.name || '').toLowerCase();
-          if (n.includes('skin') || n.includes('body')) {
-            m.roughness = 0.62;
-            m.metalness = 0;
-            m.envMapIntensity = 0.82;
-          } else if (n.includes('hair')) {
-            m.color.set('#3b2a1e');
-            m.roughness = 0.86;
-            m.metalness = 0;
-            m.envMapIntensity = 0.72;
-          } else if (n.includes('outfit')) {
-            m.roughness = 0.88;
-            m.metalness = 0.04;
-            m.envMapIntensity = 0.78;
+          const orig = raw as THREE.MeshStandardMaterial;
+          const n = (orig.name || mesh.name || '').toLowerCase();
+
+          if (n.includes('eye')) {
+            const m = new THREE.MeshPhysicalMaterial({
+              name: orig.name,
+              map: eyeAlbedo,
+              roughness: 0.08,
+              metalness: 0.0,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.04,
+              ior: 1.45,
+              envMapIntensity: 1.25,
+            });
+            matList.push(m);
+            return m;
           }
-          return m;
+          if (n.includes('skin')) {
+            const m = new THREE.MeshPhysicalMaterial({
+              name: orig.name,
+              map: faceAlbedo,
+              normalMap: faceNormal,
+              normalScale: new THREE.Vector2(0.85, 0.85),
+              roughnessMap: faceRough,
+              roughness: 1.0,
+              metalness: 0.0,
+              sheen: 0.24,
+              sheenRoughness: 0.68,
+              sheenColor: new THREE.Color('#f09c80'),
+              envMapIntensity: 0.72,
+            });
+            matList.push(m);
+            return m;
+          }
+          if (n.includes('body')) {
+            const m = new THREE.MeshPhysicalMaterial({
+              name: orig.name,
+              map: bodyAlbedo,
+              normalMap: orig.normalMap,
+              normalScale: new THREE.Vector2(1.1, 1.1), // crisp knuckle & tendon relief on hands!
+              roughnessMap: bodyRough,
+              roughness: 1.0,
+              metalness: 0.0,
+              sheen: 0.22,
+              sheenRoughness: 0.68,
+              sheenColor: new THREE.Color('#f09c80'),
+              envMapIntensity: 0.7,
+            });
+            matList.push(m);
+            return m;
+          }
+          if (n.includes('hair')) {
+            // Natural matte-silky dark-brown hair (no harsh plastic sheen or glossy blowout!)
+            const m = new THREE.MeshPhysicalMaterial({
+              name: orig.name,
+              map: hairAlbedo,
+              color: new THREE.Color('#d2bca6'),
+              normalMap: hairNormal,
+              normalScale: new THREE.Vector2(0.85, 0.85),
+              roughness: 0.82,
+              metalness: 0.0,
+              sheen: 0.16,
+              sheenRoughness: 0.74,
+              sheenColor: new THREE.Color('#8c6646'),
+              envMapIntensity: 0.48,
+            });
+            matList.push(m);
+            return m;
+          }
+          if (n.includes('top')) {
+            const m = new THREE.MeshPhysicalMaterial({
+              name: orig.name,
+              map: topAlbedo,
+              normalMap: topNormal,
+              normalScale: new THREE.Vector2(1.15, 1.15),
+              roughnessMap: topRough,
+              roughness: 1.0,
+              metalness: 0.0,
+              sheen: 0.42,
+              sheenRoughness: 0.82,
+              sheenColor: new THREE.Color('#8ea874'),
+              envMapIntensity: 0.62,
+            });
+            matList.push(m);
+            return m;
+          }
+          if (n.includes('bottom')) {
+            const m = new THREE.MeshPhysicalMaterial({
+              name: orig.name,
+              map: botAlbedo,
+              normalMap: botNormal,
+              normalScale: new THREE.Vector2(1.15, 1.15),
+              roughness: 0.92,
+              metalness: 0.0,
+              sheen: 0.35,
+              sheenRoughness: 0.85,
+              sheenColor: new THREE.Color('#7a6c54'),
+              envMapIntensity: 0.58,
+            });
+            matList.push(m);
+            return m;
+          }
+          if (n.includes('teeth')) {
+            const m = orig.clone();
+            m.color.set('#e2dacb');
+            m.roughness = 0.4;
+            m.metalness = 0;
+            m.envMapIntensity = 0.7;
+            matList.push(m);
+            return m;
+          }
+
+          const fallback = orig.clone();
+          fallback.envMapIntensity = 0.75;
+          matList.push(fallback);
+          return fallback;
         });
+
         mesh.material = Array.isArray(mesh.material) ? next : next[0];
       }
     });
+
+    // Refine hand & palm proportions slightly (removes oversized paddle look while keeping full 5-finger rigging!)
+    if (boneMap.LeftHand) boneMap.LeftHand.scale.set(0.9, 0.93, 0.88);
+    if (boneMap.RightHand) boneMap.RightHand.scale.set(0.9, 0.93, 0.88);
 
     const box = new THREE.Box3().setFromObject(clone);
     const size = new THREE.Vector3();
@@ -247,8 +679,24 @@ export function EliasTraveler({
     const s = size.y > 0.01 ? 1.82 / size.y : 1;
     const oy = -box.min.y * s;
 
-    return { clonedScene: clone, normScale: s, offsetY: oy, bones: boneMap, faceMeshes: morphMeshes };
+    return {
+      clonedScene: clone,
+      normScale: s,
+      offsetY: oy,
+      bones: boneMap,
+      faceMeshes: morphMeshes,
+      createdMaterials: matList,
+      createdGeos: geoList,
+      fingerRestQuats: fingerRests,
+    };
   }, [eliasScene]);
+
+  useEffect(() => {
+    return () => {
+      createdMaterials.forEach((m) => m.dispose());
+      createdGeos.forEach((g) => g.dispose());
+    };
+  }, [createdMaterials, createdGeos]);
 
   const { actions } = useAnimations(retargetedClips, rootRef);
   const currentActionRef = useRef<THREE.AnimationAction | null>(null);
@@ -259,274 +707,407 @@ export function EliasTraveler({
   const prevBurnFlashRef = useRef(0);
   const fearUntilRef = useRef(0);
 
-  // Attach Elias's signature cloak, crimson sash, and map satchel directly to real skeleton bones!
+  // Attach Elias's upgraded PBR cloak, flat leather strap, brocade sash, satchel & CLOSED medieval leather boots!
   useEffect(() => {
     const spine2 = bones.Spine2;
     const hips = bones.Hips;
     const created: THREE.Object3D[] = [];
     const createdDisposables: Array<{ dispose: () => void }> = [];
 
+    const cloakTex = getOrStartTexture('/assets/textures/elias/cloak_albedo.jpg', { srgb: true, flipY: true, anisotropy: 8 });
+    const cloakNrm = getOrStartTexture('/assets/textures/elias/cloak_normal.jpg', { srgb: false, flipY: true, anisotropy: 8 });
+    const leatherTex = getOrStartTexture('/assets/textures/elias/leather_albedo.jpg', { srgb: true, flipY: true, wrap: true, anisotropy: 8 });
+    const leatherNrm = getOrStartTexture('/assets/textures/elias/leather_normal.jpg', { srgb: false, flipY: true, wrap: true, anisotropy: 8 });
+    const leatherRgh = getOrStartTexture('/assets/textures/elias/leather_roughness.jpg', { srgb: false, flipY: true, wrap: true, anisotropy: 8 });
+    const sashTex = getOrStartTexture('/assets/textures/elias/sash_albedo.jpg', { srgb: true, flipY: true, wrap: true, anisotropy: 8 });
+    const sashNrm = getOrStartTexture('/assets/textures/elias/sash_normal.jpg', { srgb: false, flipY: true, wrap: true, anisotropy: 8 });
+    const fwAlbedo = getOrStartTexture('/assets/textures/elias/footwear_albedo.jpg', { srgb: true, flipY: false, anisotropy: 8 });
+    const fwNormal = getOrStartTexture('/assets/textures/elias/footwear_normal.jpg', { srgb: false, flipY: false, anisotropy: 8 });
+    const mapTex = getOrStartTexture('/assets/textures/elias/map_scroll_albedo.jpg', { srgb: true, flipY: true, anisotropy: 8 });
+
     if (spine2) {
-      // Procedural woven olive-moss wool cloak texture with subtle antique-gold embroidered lower border!
-      const cw = 256;
-      const ch = 256;
-      const cCanvas = document.createElement('canvas');
-      cCanvas.width = cw;
-      cCanvas.height = ch;
-      const cctx = cCanvas.getContext('2d')!;
-      cctx.fillStyle = '#33402c';
-      cctx.fillRect(0, 0, cw, ch);
-      // Subtle linen/wool crosshatch & vertical fold shading
-      for (let x = 0; x < cw; x++) {
-        const fold = Math.sin((x / cw) * Math.PI * 10) * 16;
-        cctx.fillStyle = fold > 0 ? `rgba(255,245,220,${(fold / 255).toFixed(3)})` : `rgba(0,0,0,${(-fold * 1.4 / 255).toFixed(3)})`;
-        cctx.fillRect(x, 0, 1, ch);
-      }
-      // Subtle weathered bottom darkening
-      const wg = cctx.createLinearGradient(0, 0, 0, ch);
-      wg.addColorStop(0, 'rgba(0,0,0,0.22)');
-      wg.addColorStop(0.5, 'rgba(0,0,0,0)');
-      wg.addColorStop(1, 'rgba(18,14,10,0.42)');
-      cctx.fillStyle = wg;
-      cctx.fillRect(0, 0, cw, ch);
-      // Antique-gold embroidered hem band baked directly onto the curved cloth mesh!
-      cctx.fillStyle = '#9c7c44';
-      cctx.fillRect(0, ch - 18, cw, 6);
-      cctx.fillStyle = '#c2a062';
-      for (let x = 0; x < cw; x += 16) {
-        cctx.fillRect(x + 4, ch - 23, 8, 3);
-      }
-      const cloakTex = new THREE.CanvasTexture(cCanvas);
-      cloakTex.colorSpace = THREE.SRGBColorSpace;
-      cloakTex.needsUpdate = true;
-      createdDisposables.push(cloakTex);
-
-      const cloakMat = new THREE.MeshStandardMaterial({
+      const cloakMat = new THREE.MeshPhysicalMaterial({
         map: cloakTex,
-        roughness: 0.96,
+        normalMap: cloakNrm,
+        normalScale: new THREE.Vector2(1.05, 1.05),
+        roughness: 0.94,
         metalness: 0.0,
+        sheen: 0.48,
+        sheenRoughness: 0.86,
+        sheenColor: new THREE.Color('#667a54'),
         side: THREE.DoubleSide,
-        envMapIntensity: 0.36,
+        envMapIntensity: 0.56,
       });
-      const trimMat = new THREE.MeshStandardMaterial({
-        color: '#9c7e47',
-        roughness: 0.68,
-        metalness: 0.42,
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: '#c29a54',
+        roughness: 0.34,
+        metalness: 0.82,
+      });
+      const strapMat = new THREE.MeshStandardMaterial({
+        map: leatherTex,
+        normalMap: leatherNrm,
+        normalScale: new THREE.Vector2(1.3, 1.3),
+        roughnessMap: leatherRgh,
+        roughness: 1.0,
+        metalness: 0.04,
       });
 
-      // Smooth oval shoulder mantle hugging human collarbone/shoulders cleanly (no stiff bell funnel!)
-      const cowlGeo = new THREE.CylinderGeometry(0.105, 0.228, 0.14, 28, 2, true);
-      const cowl = new THREE.Mesh(cowlGeo, cloakMat);
-      cowl.scale.set(1.06, 1.0, 0.86);
-      cowl.position.set(0, 0.145, -0.028);
-      cowl.castShadow = true;
-      spine2.add(cowl);
-      created.push(cowl);
-      createdDisposables.push(cowlGeo);
-
-      const collarRimGeo = new THREE.TorusGeometry(0.108, 0.018, 10, 28);
+      // Soft contoured shoulder scarf/collar drape (replaces stiff horizontal chest lampshade seam!)
+      const collarRimGeo = new THREE.TorusGeometry(0.118, 0.032, 12, 32);
       const collarRim = new THREE.Mesh(collarRimGeo, cloakMat);
-      collarRim.scale.set(1.05, 0.88, 1.0);
-      collarRim.rotation.x = Math.PI / 2;
-      collarRim.position.set(0, 0.212, -0.024);
+      collarRim.scale.set(1.12, 0.92, 0.92);
+      collarRim.rotation.x = Math.PI / 2 - 0.14;
+      collarRim.position.set(0, 0.185, -0.015);
+      collarRim.castShadow = true;
       spine2.add(collarRim);
       created.push(collarRim);
       createdDisposables.push(collarRimGeo);
 
-      // Smooth brass cloak clasp brooch on chest
-      const claspGeo = new THREE.TorusGeometry(0.022, 0.007, 10, 20);
-      const clasp = new THREE.Mesh(claspGeo, trimMat);
-      clasp.position.set(0, 0.14, 0.115);
+      // Soft draped back hood fold nestled behind neck
+      const hoodGeo = new THREE.SphereGeometry(0.145, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58);
+      const hood = new THREE.Mesh(hoodGeo, cloakMat);
+      hood.scale.set(1.16, 0.65, 0.88);
+      hood.position.set(0, 0.145, -0.105);
+      hood.rotation.x = -0.82;
+      spine2.add(hood);
+      created.push(hood);
+      createdDisposables.push(hoodGeo);
+
+      // Ornate antique-brass Celtic traveler brooch + dual leather cord ties
+      const claspGeo = new THREE.TorusGeometry(0.024, 0.0065, 10, 24);
+      const clasp = new THREE.Mesh(claspGeo, brassMat);
+      clasp.position.set(0, 0.155, 0.112);
       spine2.add(clasp);
       created.push(clasp);
-      createdDisposables.push(claspGeo);
+      const pinGeo = new THREE.CylinderGeometry(0.003, 0.003, 0.052, 8);
+      const pin = new THREE.Mesh(pinGeo, brassMat);
+      pin.rotation.z = Math.PI * 0.38;
+      pin.position.set(0, 0.155, 0.116);
+      spine2.add(pin);
+      created.push(pin);
+      createdDisposables.push(claspGeo, pinGeo);
 
       // High-segment smoothly sculpted olive-moss wool cloak wrapping naturally around shoulders & back
-      const capeGeo = new THREE.PlaneGeometry(0.64, 1.02, 22, 16);
-      capeGeo.translate(0, -0.51, 0);
+      const capeGeo = new THREE.PlaneGeometry(0.66, 1.04, 24, 18);
+      capeGeo.translate(0, -0.52, 0);
       const cp = capeGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < cp.count; i++) {
         const ox = cp.getX(i);
         const oy = cp.getY(i);
-        const u = THREE.MathUtils.clamp(ox / 0.32, -1, 1); // -1 .. 1
-        // Clamp t >= 0 so float32 rounding never produces Math.pow(-1e-8, 0.85) === NaN!
-        const t = THREE.MathUtils.clamp(-oy / 1.02, 0, 1); // 0 top .. 1 hem
-        const widthScale = 0.62 + Math.pow(t, 0.85) * 0.44 - u * u * 0.03 * (1 - t);
-        const wrapZ = -(1 - u * u) * 0.095 - u * u * 0.022;
-        const pleat = Math.sin(u * Math.PI * 2.5) * 0.044 * (0.28 + t * 0.72);
-        const hemWave = Math.sin(u * Math.PI * 3.0) * 0.026 * t * t;
+        const u = THREE.MathUtils.clamp(ox / 0.33, -1, 1);
+        const t = THREE.MathUtils.clamp(-oy / 1.04, 0, 1);
+        const widthScale = 0.66 + Math.pow(t, 0.84) * 0.44 - u * u * 0.025 * (1 - t);
+        const wrapZ = -(1 - u * u) * 0.088 - u * u * 0.015;
+        const pleat = Math.sin(u * Math.PI * 3.0) * 0.042 * (0.28 + t * 0.72);
+        const hemWave = Math.sin(u * Math.PI * 3.0) * 0.024 * t * t;
         cp.setX(i, ox * widthScale);
         cp.setY(i, oy + hemWave);
-        cp.setZ(i, wrapZ - t * t * 0.13 + pleat);
+        cp.setZ(i, wrapZ - t * t * 0.12 + pleat);
       }
       capeGeo.computeVertexNormals();
       capeGeo.computeBoundingSphere();
       const cape = new THREE.Mesh(capeGeo, cloakMat);
-      cape.position.set(0, 0.145, -0.095);
+      cape.position.set(0, 0.158, -0.095);
       cape.castShadow = true;
       spine2.add(cape);
       cloakRef.current = cape;
       created.push(cape);
       createdDisposables.push(capeGeo);
 
-      // Smooth rounded leather crossbody satchel strap curving cleanly over shoulder
+      // True FLAT stitched leather crossbody shoulder strap (replaces round garden-hose tube!)
       const strapCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.11, 0.18, 0.11),
-        new THREE.Vector3(0.01, 0.04, 0.148),
-        new THREE.Vector3(-0.12, -0.12, 0.10),
-        new THREE.Vector3(-0.19, -0.22, -0.02),
+        new THREE.Vector3(0.115, 0.185, 0.082),
+        new THREE.Vector3(0.032, 0.055, 0.145),
+        new THREE.Vector3(-0.088, -0.095, 0.128),
+        new THREE.Vector3(-0.188, -0.225, 0.012),
       ]);
-      const strapGeo = new THREE.TubeGeometry(strapCurve, 18, 0.014, 10, false);
-      const strapMat = new THREE.MeshStandardMaterial({ color: '#4d321e', roughness: 0.82, metalness: 0.06 });
+      const strapGeo = createFlatStrapGeometry(strapCurve, 0.044, 0.008, 22);
       const strap = new THREE.Mesh(strapGeo, strapMat);
+      strap.castShadow = true;
       spine2.add(strap);
       created.push(strap);
-      createdDisposables.push(strapGeo, strapMat);
-      createdDisposables.push(cloakMat, trimMat);
+
+      // Brass adjustment buckle + tongue pin mounted cleanly on the chest strap!
+      const cBuckleGeo = createRoundedBoxGeo(0.056, 0.042, 0.016, 0.005, 2);
+      const cBuckle = new THREE.Mesh(cBuckleGeo, brassMat);
+      cBuckle.position.set(0.035, 0.06, 0.15);
+      cBuckle.rotation.set(-0.16, 0.12, -0.58);
+      spine2.add(cBuckle);
+      created.push(cBuckle);
+      createdDisposables.push(strapGeo, cBuckleGeo, strapMat, cloakMat, brassMat);
     }
 
     if (hips) {
-      // Slimmer fitted brick-crimson woven waist sash hugging Elias's waist cleanly
-      const sashMat = new THREE.MeshStandardMaterial({
-        color: '#7a2e26',
-        roughness: 0.92,
-        metalness: 0,
+      const leatherMat = new THREE.MeshStandardMaterial({
+        map: leatherTex,
+        normalMap: leatherNrm,
+        normalScale: new THREE.Vector2(1.35, 1.35),
+        roughnessMap: leatherRgh,
+        roughness: 1.0,
+        metalness: 0.04,
+      });
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: '#c29a54',
+        roughness: 0.34,
+        metalness: 0.82,
+      });
+
+      // Fitted full-grain stitched leather waist belt hugging natural waist
+      const beltGeo = new THREE.TorusGeometry(0.152, 0.021, 10, 36);
+      const belt = new THREE.Mesh(beltGeo, leatherMat);
+      belt.scale.set(1.02, 0.84, 1);
+      belt.rotation.x = Math.PI / 2;
+      belt.position.set(0, 0.016, 0.002);
+      belt.castShadow = true;
+      hips.add(belt);
+      created.push(belt);
+
+      // Beveled front brass belt buckle frame + center prong
+      const bFrameGeo = createRoundedBoxGeo(0.056, 0.046, 0.016, 0.006, 2);
+      const buckle = new THREE.Mesh(bFrameGeo, brassMat);
+      buckle.position.set(0, 0.016, 0.138);
+      hips.add(buckle);
+      created.push(buckle);
+      const prongGeo = new THREE.CylinderGeometry(0.003, 0.003, 0.036, 6);
+      const prong = new THREE.Mesh(prongGeo, brassMat);
+      prong.position.set(0, 0.016, 0.147);
+      hips.add(prong);
+      created.push(prong);
+      createdDisposables.push(beltGeo, bFrameGeo, prongGeo);
+
+      // Crimson woven brocade waist sash resting naturally OUTSIDE the waist with LEFT-HIP knotted drape!
+      // (Fixes the protruding red banana hanging out the front of Elias's trousers!)
+      const sashMat = new THREE.MeshPhysicalMaterial({
+        map: sashTex,
+        normalMap: sashNrm,
+        normalScale: new THREE.Vector2(1.15, 1.15),
+        roughness: 0.9,
+        metalness: 0.0,
+        sheen: 0.5,
+        sheenRoughness: 0.8,
+        sheenColor: new THREE.Color('#c25d50'),
         side: THREE.DoubleSide,
       });
-      const sashGeo = new THREE.TorusGeometry(0.145, 0.024, 12, 28);
+      const sashGeo = new THREE.TorusGeometry(0.156, 0.024, 12, 32);
       const sash = new THREE.Mesh(sashGeo, sashMat);
-      sash.scale.set(1.04, 0.84, 1.0);
+      sash.scale.set(1.04, 0.85, 1.0);
       sash.rotation.x = Math.PI / 2;
-      sash.position.set(0, 0.05, 0);
+      sash.rotation.z = 0.08;
+      sash.position.set(0, 0.044, 0.0);
       hips.add(sash);
       created.push(sash);
 
-      const knotGeo = new THREE.SphereGeometry(0.032, 14, 10);
+      // Natural wrapped hip knot tucked snugly at left hip side (NOT front center!)
+      const knotGeo = new THREE.SphereGeometry(0.03, 14, 10);
       const knot = new THREE.Mesh(knotGeo, sashMat);
-      knot.scale.set(1.15, 0.82, 0.72);
-      knot.position.set(0.055, 0.045, 0.135);
+      knot.scale.set(0.85, 0.95, 1.15);
+      knot.position.set(0.148, 0.035, 0.048);
       hips.add(knot);
       created.push(knot);
 
-      // Soft curved flowing sash ribbon tail (zero sharp box edges, clamped v >= 0!)
-      const tailGeo = new THREE.PlaneGeometry(0.072, 0.30, 6, 10);
+      // Twin gracefully draped brocade sash tails hugging down along left outer thigh!
+      const tailGeo = new THREE.PlaneGeometry(0.068, 0.27, 6, 10);
+      tailGeo.translate(0, -0.135, 0);
       const tp = tailGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < tp.count; i++) {
         const tx = tp.getX(i);
         const ty = tp.getY(i);
-        const v = THREE.MathUtils.clamp((0.15 - ty) / 0.30, 0, 1); // 0 top .. 1 tip
-        const taper = 1 - Math.pow(v, 2.2) * 0.35;
-        tp.setX(i, tx * taper + Math.sin(v * Math.PI) * 0.014);
-        tp.setZ(i, Math.sin(v * Math.PI * 1.4) * 0.018 + Math.cos((tx / 0.036) * Math.PI * 0.5) * 0.008);
+        const v = THREE.MathUtils.clamp(-ty / 0.27, 0, 1);
+        const taper = 1 + v * 0.14; // slight flare at woven hem
+        tp.setX(i, tx * taper + Math.sin(v * Math.PI) * 0.008);
+        tp.setZ(i, Math.cos((tx / 0.034) * Math.PI * 0.5) * 0.009 + Math.sin(v * Math.PI) * 0.006);
       }
       tailGeo.computeVertexNormals();
       tailGeo.computeBoundingSphere();
-      const sashTail = new THREE.Mesh(tailGeo, sashMat);
-      sashTail.position.set(0.065, -0.095, 0.145);
-      sashTail.rotation.z = -0.1;
-      hips.add(sashTail);
-      created.push(sashTail);
+
+      [
+        { pos: [0.162, 0.025, 0.056] as [number, number, number], rot: [0.06, Math.PI * 0.42, -0.06] as [number, number, number], sc: [1.0, 1.0, 1.0] as [number, number, number] },
+        { pos: [0.158, 0.02, 0.032] as [number, number, number], rot: [-0.08, Math.PI * 0.54, -0.04] as [number, number, number], sc: [0.85, 0.82, 1.0] as [number, number, number] },
+      ].forEach((cfg) => {
+        const tail = new THREE.Mesh(tailGeo, sashMat);
+        tail.position.set(...cfg.pos);
+        tail.rotation.set(...cfg.rot);
+        tail.scale.set(...cfg.sc);
+        tail.castShadow = true;
+        hips.add(tail);
+        created.push(tail);
+      });
       createdDisposables.push(sashGeo, knotGeo, tailGeo, sashMat);
 
-      // Smooth rounded & beveled brown leather crossbody satchel clear of arm swing
+      // Detailed full-grain saddle-leather crossbody map satchel with twin straps, brass D-rings & inked scrolls!
       const bagGroup = new THREE.Group();
-      bagGroup.position.set(-0.195, -0.05, -0.04);
-      bagGroup.rotation.y = 0.32;
-      const leatherMat = new THREE.MeshStandardMaterial({
-        color: '#5a3b25',
-        roughness: 0.84,
-        metalness: 0.05,
-      });
-      const flapMat = new THREE.MeshStandardMaterial({
-        color: '#4c311e',
-        roughness: 0.86,
-        metalness: 0.05,
-      });
-      const brassMat = new THREE.MeshStandardMaterial({
-        color: '#b5924f',
-        roughness: 0.42,
-        metalness: 0.72,
-      });
-      const paperMat = new THREE.MeshStandardMaterial({
-        color: '#dfd0ae',
-        roughness: 0.9,
-      });
-      const sealMat = new THREE.MeshStandardMaterial({ color: '#7d2a22', roughness: 0.85 });
+      bagGroup.position.set(-0.202, -0.045, -0.032);
+      bagGroup.rotation.y = 0.26;
+      const mapMat = new THREE.MeshStandardMaterial({ map: mapTex, roughness: 0.9 });
+      const sealMat = new THREE.MeshStandardMaterial({ color: '#8a2a22', roughness: 0.82 });
 
-      const pouchGeo = createRoundedBoxGeo(0.145, 0.24, 0.245, 0.032, 4);
+      const pouchGeo = createRoundedBoxGeo(0.145, 0.235, 0.248, 0.032, 4);
       const pouch = new THREE.Mesh(pouchGeo, leatherMat);
       pouch.castShadow = true;
       bagGroup.add(pouch);
 
-      // Rounded overlapping leather top flap & brass buckle ring
-      const flapGeo = createRoundedBoxGeo(0.16, 0.11, 0.252, 0.024, 3);
-      const flap = new THREE.Mesh(flapGeo, flapMat);
-      flap.position.set(-0.008, 0.075, 0);
-      flap.rotation.z = 0.12;
+      const flapGeo = createRoundedBoxGeo(0.162, 0.115, 0.256, 0.026, 3);
+      const flap = new THREE.Mesh(flapGeo, leatherMat);
+      flap.position.set(-0.008, 0.072, 0);
+      flap.rotation.z = 0.1;
       bagGroup.add(flap);
 
-      const buckleGeo = new THREE.TorusGeometry(0.022, 0.0055, 8, 16);
-      const buckle = new THREE.Mesh(buckleGeo, brassMat);
-      buckle.rotation.y = Math.PI / 2;
-      buckle.position.set(-0.088, 0.02, 0);
-      bagGroup.add(buckle);
+      // Twin vertical buckle straps + brass buckles
+      const sStrapGeo = createRoundedBoxGeo(0.018, 0.14, 0.028, 0.004, 2);
+      const bRingGeo = new THREE.TorusGeometry(0.018, 0.0048, 8, 16);
+      [-0.068, 0.068].forEach((sz) => {
+        const vs = new THREE.Mesh(sStrapGeo, leatherMat);
+        vs.position.set(-0.086, 0.025, sz);
+        bagGroup.add(vs);
+        const br = new THREE.Mesh(bRingGeo, brassMat);
+        br.rotation.y = Math.PI / 2;
+        br.position.set(-0.092, -0.012, sz);
+        bagGroup.add(br);
+      });
+      // Brass side D-rings linking shoulder strap
+      const dRingGeo = new THREE.TorusGeometry(0.02, 0.005, 8, 16);
+      [-0.128, 0.128].forEach((dz) => {
+        const dr = new THREE.Mesh(dRingGeo, brassMat);
+        dr.position.set(0, 0.112, dz);
+        bagGroup.add(dr);
+      });
 
-      // Smooth 16-segment rolled parchment scrolls with crimson twine/wax bands
-      const scrollGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.22, 16);
-      const capGeo = new THREE.SphereGeometry(0.0255, 12, 8);
-      const bandGeo = new THREE.TorusGeometry(0.027, 0.005, 8, 16);
-      [-0.052, 0.034].forEach((oz, i) => {
+      // Rolled parchment map scrolls with real inked map texture & crimson wax bands
+      const scrollGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.215, 16);
+      const capGeo = new THREE.SphereGeometry(0.0235, 12, 8);
+      const bandGeo = new THREE.TorusGeometry(0.025, 0.0045, 8, 16);
+      [-0.052, 0.036].forEach((oz, i) => {
         const sGroup = new THREE.Group();
-        sGroup.position.set(i * 0.015, 0.155, oz);
+        sGroup.position.set(i * 0.014, 0.15, oz);
         sGroup.rotation.x = (i - 0.5) * 0.28;
-        sGroup.add(new THREE.Mesh(scrollGeo, paperMat));
-        const capTop = new THREE.Mesh(capGeo, paperMat);
+        sGroup.add(new THREE.Mesh(scrollGeo, mapMat));
+        const capTop = new THREE.Mesh(capGeo, mapMat);
         capTop.scale.set(1, 0.35, 1);
-        capTop.position.y = 0.11;
+        capTop.position.y = 0.107;
         sGroup.add(capTop);
         const band = new THREE.Mesh(bandGeo, sealMat);
         band.rotation.x = Math.PI / 2;
-        band.position.y = 0.02;
+        band.position.y = 0.018;
         sGroup.add(band);
         bagGroup.add(sGroup);
       });
       hips.add(bagGroup);
       created.push(bagGroup);
-      createdDisposables.push(pouchGeo, flapGeo, buckleGeo, scrollGeo, capGeo, bandGeo, leatherMat, flapMat, brassMat, paperMat, sealMat);
+      createdDisposables.push(pouchGeo, flapGeo, sStrapGeo, bRingGeo, dRingGeo, scrollGeo, capGeo, bandGeo, leatherMat, brassMat, mapMat, sealMat);
     }
 
-    // Smooth 20-segment cuffed brown leather boots with rolled cuff rims & brass ankle rings
-    const bootMat = new THREE.MeshStandardMaterial({ color: '#422c1c', roughness: 0.85, metalness: 0.04 });
-    const bootBrassMat = new THREE.MeshStandardMaterial({ color: '#a8874a', roughness: 0.45, metalness: 0.68 });
-    const shaftGeo = new THREE.CylinderGeometry(0.068, 0.056, 0.36, 20);
-    const cuffGeo = new THREE.CylinderGeometry(0.084, 0.072, 0.095, 20);
-    const cuffRimGeo = new THREE.TorusGeometry(0.078, 0.014, 10, 20);
-    const bootStrapGeo = new THREE.TorusGeometry(0.061, 0.008, 8, 20);
-    createdDisposables.push(bootMat, bootBrassMat, shaftGeo, cuffGeo, cuffRimGeo, bootStrapGeo);
-    [bones.LeftLeg, bones.RightLeg].forEach((leg) => {
+    // FULL CLOSED MEDIEVAL LEATHER BOOTS (replaces oversized sandal-like GLB footwear + zero bare toes!)
+    const bootUpperMat = new THREE.MeshStandardMaterial({
+      map: fwAlbedo,
+      normalMap: fwNormal,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: leatherRgh,
+      roughness: 1.0,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    const soleMat = new THREE.MeshStandardMaterial({
+      color: '#251a12',
+      roughness: 0.94,
+      metalness: 0.0,
+    });
+    const bootBrassMat = new THREE.MeshStandardMaterial({ color: '#9c7a42', roughness: 0.42, metalness: 0.78 });
+
+    const leftBootGeo = createClosedBootUpperGeo(true);
+    const rightBootGeo = createClosedBootUpperGeo(false);
+    const leftSoleGeo = createBootSoleGeo(true);
+    const rightSoleGeo = createBootSoleGeo(false);
+    const heelGeo = createRoundedBoxGeo(0.068, 0.068, 0.028, 0.008, 2);
+    const instepStrapGeo = new THREE.TorusGeometry(0.044, 0.006, 8, 20, Math.PI);
+    const ankleBuckleGeo = createRoundedBoxGeo(0.01, 0.016, 0.018, 0.003, 2);
+
+    // Snug closed leather ankle-to-lower-calf shaft covering bare lower shin completely!
+    const shaftGeo = new THREE.CylinderGeometry(0.056, 0.067, 0.215, 22, 1, false);
+    const cuffRimGeo = new THREE.TorusGeometry(0.068, 0.011, 10, 22);
+    const bootRingGeo = new THREE.TorusGeometry(0.061, 0.007, 8, 22);
+
+    createdDisposables.push(
+      bootUpperMat,
+      soleMat,
+      bootBrassMat,
+      leftBootGeo,
+      rightBootGeo,
+      leftSoleGeo,
+      rightSoleGeo,
+      heelGeo,
+      instepStrapGeo,
+      ankleBuckleGeo,
+      shaftGeo,
+      cuffRimGeo,
+      bootRingGeo
+    );
+
+    // Attach closed boot foot last (+Y fwd, +Z up, -Z floor!) to LeftFoot & RightFoot
+    (
+      [
+        { bone: bones.LeftFoot, upper: leftBootGeo, sole: leftSoleGeo, side: 1 },
+        { bone: bones.RightFoot, upper: rightBootGeo, sole: rightSoleGeo, side: -1 },
+      ] as const
+    ).forEach(({ bone, upper, sole, side }) => {
+      if (!bone) return;
+      const bootMesh = new THREE.Mesh(upper, bootUpperMat);
+      bootMesh.castShadow = true;
+      bootMesh.receiveShadow = true;
+      bone.add(bootMesh);
+      created.push(bootMesh);
+
+      const soleMesh = new THREE.Mesh(sole, soleMat);
+      soleMesh.castShadow = true;
+      bone.add(soleMesh);
+      created.push(soleMesh);
+
+      // Distinct stacked leather heel block seated squarely under the heel cup
+      const heel = new THREE.Mesh(heelGeo, soleMat);
+      heel.position.set(0, -0.032, -0.11);
+      heel.castShadow = true;
+      bone.add(heel);
+      created.push(heel);
+
+      // Stitched leather instep buckle strap wrapping cleanly across (-X -> +Z -> +X) over the closed vamp arch
+      const strap = new THREE.Mesh(instepStrapGeo, bootUpperMat);
+      strap.rotation.set(Math.PI / 2, 0, 0);
+      strap.position.set(0, 0.048, -0.056);
+      bone.add(strap);
+      created.push(strap);
+
+      const sb = new THREE.Mesh(ankleBuckleGeo, bootBrassMat);
+      sb.position.set(side * -0.044, 0.048, -0.048);
+      bone.add(sb);
+      created.push(sb);
+    });
+
+    // Snug closed leather ankle-to-calf shaft + rolled turn-down cuff on LeftLeg & RightLeg (seamlessly joins ankle!)
+    [bones.LeftLeg, bones.RightLeg].forEach((leg, li) => {
       if (!leg) return;
-      const shaft = new THREE.Mesh(shaftGeo, bootMat);
-      shaft.position.set(0, 0.31, 0);
+      const sideSign = li === 0 ? -1 : 1;
+      const shaft = new THREE.Mesh(shaftGeo, bootUpperMat);
+      shaft.position.set(0, 0.36, 0);
       shaft.castShadow = true;
+      shaft.receiveShadow = true;
       leg.add(shaft);
       created.push(shaft);
 
-      const cuff = new THREE.Mesh(cuffGeo, bootMat);
-      cuff.position.set(0, 0.15, 0);
-      leg.add(cuff);
-      created.push(cuff);
-
-      const rim = new THREE.Mesh(cuffRimGeo, bootMat);
+      const rim = new THREE.Mesh(cuffRimGeo, bootUpperMat);
       rim.rotation.x = Math.PI / 2;
-      rim.position.set(0, 0.195, 0);
+      rim.position.set(0, 0.252, 0);
       leg.add(rim);
       created.push(rim);
 
-      const ankleRing = new THREE.Mesh(bootStrapGeo, bootBrassMat);
-      ankleRing.rotation.x = Math.PI / 2;
-      ankleRing.position.set(0, 0.37, 0);
-      leg.add(ankleRing);
-      created.push(ankleRing);
+      const strap = new THREE.Mesh(bootRingGeo, bootUpperMat);
+      strap.rotation.x = Math.PI / 2;
+      strap.position.set(0, 0.32, 0);
+      leg.add(strap);
+      created.push(strap);
+
+      const ab = new THREE.Mesh(ankleBuckleGeo, bootBrassMat);
+      ab.position.set(sideSign * 0.062, 0.32, 0.0);
+      leg.add(ab);
+      created.push(ab);
     });
 
     return () => {
@@ -541,8 +1122,8 @@ export function EliasTraveler({
       animState === 'run' || animState === 'swim'
         ? 'Run'
         : animState === 'walk' || animState === 'shallow_walk' || animState === 'climb_out'
-        ? 'Walk'
-        : 'Idle';
+          ? 'Walk'
+          : 'Idle';
     if (activeMixamoRef.current === desired) return;
     const nextAction = actions[desired] ?? actions.Idle;
     if (!nextAction) return;
@@ -772,12 +1353,46 @@ export function EliasTraveler({
     aimBoneLocal(bones.LeftForeArm, root, _lForeDir, k);
     aimBoneLocal(bones.RightForeArm, root, _rForeDir, k);
 
-    aimBoneLocal(bones.LeftUpLeg, root, _lThighDir, k);
-    aimBoneLocal(bones.RightUpLeg, root, _rThighDir, k);
-    aimBoneLocal(bones.LeftLeg, root, _lShinDir, k);
-    aimBoneLocal(bones.RightLeg, root, _rShinDir, k);
-    aimBoneLocal(bones.LeftFoot, root, _lFootDir, k);
-    aimBoneLocal(bones.RightFoot, root, _rFootDir, k);
+    // Roll-locked solve for legs (+Z forward) & feet (+Y forward, +Z up -> sole -Z strictly flat on ground!)
+    aimBoneWithRef(bones.LeftUpLeg, root, _lThighDir, _tmpFwdRef, k);
+    aimBoneWithRef(bones.RightUpLeg, root, _rThighDir, _tmpFwdRef, k);
+    aimBoneWithRef(bones.LeftLeg, root, _lShinDir, _tmpFwdRef, k);
+    aimBoneWithRef(bones.RightLeg, root, _rShinDir, _tmpFwdRef, k);
+    aimBoneWithRef(bones.LeftFoot, root, _lFootDir, _tmpUpRef, k);
+    aimBoneWithRef(bones.RightFoot, root, _rFootDir, _tmpUpRef, k);
+
+    // Natural anatomical finger flexion (eliminates stiff flat paddle hands!) — tighter grip when fishing/scooping/reading
+    const isGripping = animState === 'fishing' || animState === 'net_scoop' || animState === 'read';
+    const fingerCurlScale = isGripping ? 1.85 : animState === 'swim' || animState === 'dive' ? 0.38 : 1.0;
+    const fingerSpec: Array<[string, number]> = [
+      ['Index1', 0.16],
+      ['Index2', 0.26],
+      ['Index3', 0.18],
+      ['Middle1', 0.22],
+      ['Middle2', 0.32],
+      ['Middle3', 0.22],
+      ['Ring1', 0.28],
+      ['Ring2', 0.38],
+      ['Ring3', 0.25],
+      ['Pinky1', 0.35],
+      ['Pinky2', 0.42],
+      ['Pinky3', 0.28],
+      ['Thumb1', 0.12],
+      ['Thumb2', 0.2],
+      ['Thumb3', 0.12],
+    ];
+    (['LeftHand', 'RightHand'] as const).forEach((prefix) => {
+      for (const [seg, baseCurl] of fingerSpec) {
+        const bName = prefix + seg;
+        const b = bones[bName];
+        const rest = fingerRestQuats[bName];
+        if (!b || !rest) continue;
+        _tmpCurlEul.set(baseCurl * fingerCurlScale, 0, 0);
+        _tmpCurlQ.setFromEuler(_tmpCurlEul);
+        _tmpTargetQ.copy(rest).multiply(_tmpCurlQ);
+        b.quaternion.slerp(_tmpTargetQ, k);
+      }
+    });
 
     // Natural cloak cloth flutter synced to live realSpeed
     if (cloakRef.current) {

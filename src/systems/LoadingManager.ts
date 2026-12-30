@@ -63,6 +63,34 @@ export const FOLIAGE_TEXTURES: Array<{ url: string; srgb: boolean; repeatY?: num
   { url: '/assets/textures/foliage/meadow_grass.png', srgb: true },
 ];
 
+export const ELIAS_TEXTURES: Array<{ url: string; srgb: boolean; flipY: boolean; wrap?: boolean }> = [
+  { url: '/assets/textures/elias/face_albedo.jpg', srgb: true, flipY: false },
+  { url: '/assets/textures/elias/face_normal.jpg', srgb: false, flipY: false },
+  { url: '/assets/textures/elias/face_roughness.jpg', srgb: false, flipY: false },
+  { url: '/assets/textures/elias/body_albedo.jpg', srgb: true, flipY: false },
+  { url: '/assets/textures/elias/body_roughness.jpg', srgb: false, flipY: false },
+  { url: '/assets/textures/elias/eye_albedo.jpg', srgb: true, flipY: false },
+  { url: '/assets/textures/elias/hair_albedo.jpg', srgb: true, flipY: false },
+  { url: '/assets/textures/elias/hair_normal.jpg', srgb: false, flipY: false },
+  { url: '/assets/textures/elias/hair_roughness.jpg', srgb: false, flipY: false },
+  { url: '/assets/textures/elias/hair_wisp.png', srgb: true, flipY: true },
+  { url: '/assets/textures/elias/top_albedo.jpg', srgb: true, flipY: false },
+  { url: '/assets/textures/elias/top_normal.jpg', srgb: false, flipY: false },
+  { url: '/assets/textures/elias/top_roughness.jpg', srgb: false, flipY: false },
+  { url: '/assets/textures/elias/bottom_albedo.jpg', srgb: true, flipY: false },
+  { url: '/assets/textures/elias/bottom_normal.jpg', srgb: false, flipY: false },
+  { url: '/assets/textures/elias/footwear_albedo.jpg', srgb: true, flipY: false },
+  { url: '/assets/textures/elias/footwear_normal.jpg', srgb: false, flipY: false },
+  { url: '/assets/textures/elias/cloak_albedo.jpg', srgb: true, flipY: true },
+  { url: '/assets/textures/elias/cloak_normal.jpg', srgb: false, flipY: true },
+  { url: '/assets/textures/elias/leather_albedo.jpg', srgb: true, flipY: true, wrap: true },
+  { url: '/assets/textures/elias/leather_normal.jpg', srgb: false, flipY: true, wrap: true },
+  { url: '/assets/textures/elias/leather_roughness.jpg', srgb: false, flipY: true, wrap: true },
+  { url: '/assets/textures/elias/sash_albedo.jpg', srgb: true, flipY: true, wrap: true },
+  { url: '/assets/textures/elias/sash_normal.jpg', srgb: false, flipY: true, wrap: true },
+  { url: '/assets/textures/elias/map_scroll_albedo.jpg', srgb: true, flipY: true },
+];
+
 export const HDRI_PATHS = [
   '/assets/hdris/alps_field_1k.hdr',
   '/assets/hdris/belfast_sunset_puresky_1k.hdr',
@@ -141,11 +169,12 @@ export function getCachedTexture(url: string): THREE.Texture | undefined {
 
 export function getOrStartTexture(
   url: string,
-  options?: { srgb?: boolean; wrap?: boolean; repeatX?: number; repeatY?: number; anisotropy?: number }
+  options?: { srgb?: boolean; wrap?: boolean; repeatX?: number; repeatY?: number; anisotropy?: number; flipY?: boolean }
 ): THREE.Texture {
   const existing = textureCache.get(url);
   if (existing) return existing;
   const tex = sharedTextureLoader.load(url);
+  if (options?.flipY !== undefined) tex.flipY = options.flipY;
   if (options?.srgb) tex.colorSpace = THREE.SRGBColorSpace;
   if (options?.wrap) {
     tex.wrapS = THREE.RepeatWrapping;
@@ -193,7 +222,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 
 export function loadTextureAsync(
   url: string,
-  options?: { srgb?: boolean; wrap?: boolean; repeatX?: number; repeatY?: number; anisotropy?: number }
+  options?: { srgb?: boolean; wrap?: boolean; repeatX?: number; repeatY?: number; anisotropy?: number; flipY?: boolean }
 ): Promise<THREE.Texture> {
   const cached = textureCache.get(url);
   if (cached) return Promise.resolve(cached);
@@ -205,6 +234,7 @@ export function loadTextureAsync(
       sharedTextureLoader.load(
         url,
         (tex) => {
+          if (options?.flipY !== undefined) tex.flipY = options.flipY;
           tex.wrapS = options?.wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
           tex.wrapT = options?.wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
           if (options?.repeatX !== undefined || options?.repeatY !== undefined) {
@@ -504,6 +534,22 @@ export async function runSceneLoad(
             repeatX: ft.repeatY ? 1 : undefined,
             repeatY: ft.repeatY,
             anisotropy: ft.anisotropy,
+          }),
+      });
+    });
+
+    // High-resolution Elias character PBR textures (must finish before reveal!)
+    ELIAS_TEXTURES.forEach((et) => {
+      envTasks.push({
+        label: 'Character Texture',
+        url: et.url,
+        critical: false,
+        run: () =>
+          loadTextureAsync(et.url, {
+            srgb: et.srgb,
+            flipY: et.flipY,
+            wrap: Boolean(et.wrap),
+            anisotropy: 8,
           }),
       });
     });

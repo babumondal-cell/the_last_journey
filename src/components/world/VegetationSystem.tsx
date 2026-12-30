@@ -445,7 +445,7 @@ export function VegetationSystem() {
     const spruceList: Array<{ x: number; y: number; z: number; s: number; ry: number; col: string }> = [];
     const snagList: Array<{ x: number; y: number; z: number; s: number; ry: number }> = [];
 
-    const maxTrees = Math.round(240 * profile.vegetationDensity);
+    const maxTrees = Math.round(290 * profile.vegetationDensity);
     let tries = 0;
     while (oakList.length + spruceList.length + snagList.length < maxTrees && tries < 2200) {
       tries++;
@@ -463,7 +463,7 @@ export function VegetationSystem() {
         snagList.push({ x, y, z, s: 0.85 + rng() * 0.58, ry: rng() * Math.PI * 2 });
       } else if ((inMountain && roll < 0.72) || (!inMountain && roll < 0.44)) {
         // Vibrant painterly teal-emerald alpine pine tones
-        const pineTints = ['#35855e', '#409668', '#2c7656', '#4ba470'];
+        const pineTints = ['#2e7654', '#38845a', '#28694b', '#438d5b'];
         spruceList.push({
           x,
           y,
@@ -473,8 +473,8 @@ export function VegetationSystem() {
           col: pineTints[Math.floor(rng() * pineTints.length)],
         });
       } else {
-        // Sunlit emerald-chartreuse & warm golden-amber painterly oak tones
-        const oakTints = ['#70ba40', '#84c94b', '#5daa42', '#d9a43b', '#e09338'];
+        // Sunlit layered meadow greens, with restrained variation between crowns.
+        const oakTints = ['#5a9b43', '#6eaa4b', '#4e8b40', '#7bb653', '#60934a'];
         oakList.push({
           x,
           y,
@@ -524,7 +524,7 @@ export function VegetationSystem() {
     // REAL photogrammetry alpha-cutout grass clumps (tightly budgeted!)
     const g1: InstanceTransform[] = [];
     const g2: InstanceTransform[] = [];
-    const grassTarget = Math.round(quality === 'HIGH' ? 140 : quality === 'MEDIUM' ? 96 : 54);
+    const grassTarget = Math.round(quality === 'HIGH' ? 260 : quality === 'MEDIUM' ? 190 : 115);
     let gt = 0;
     while (g1.length + g2.length < grassTarget && gt < grassTarget * 6) {
       gt++;
@@ -533,7 +533,7 @@ export function VegetationSystem() {
       if (getRoadFactor(x, z) > 0.50 || getVillageCobbleFactor(x, z) > 0.28) continue;
       if (Math.abs(z - getRiverCenterZ(x)) < 6.0) continue;
       if (Math.hypot(x - 42, z + 8) < 5.5) continue;
-      if (Math.hypot(x, z + 90) < 12.2) continue;
+      if (Math.hypot(x - LANDMARKS.spawn.x, z - LANDMARKS.spawn.z) < 4.2) continue;
       const y = getTerrainHeight(x, z) - 0.06;
       const s = 1.45 + rng() * 1.1;
       const tr: InstanceTransform = {
@@ -571,23 +571,29 @@ export function VegetationSystem() {
 
     // Lightweight crossed-quad meadow grass drifts blended cleanly to vibrant sunlit meadow palette
     const mClumps: Array<{ x: number; y: number; z: number; s: number; ry: number; col: string }> = [];
-    const mTarget = profile.grassCount;
-    const mCols = ['#74b844', '#86c94c', '#63a83d', '#9ad455', '#6eb046'];
+    const mTarget = Math.round(profile.grassCount * 1.7);
+    const mCols = ['#6eaa49', '#80b953', '#5e9840', '#91c45c', '#699e45'];
+    const grassPatches = Array.from({ length: Math.ceil(mTarget / 7) }, () => ({
+      x: (rng() - 0.5) * 104,
+      z: -88 + rng() * 168,
+    }));
     let ma = 0;
     while (mClumps.length < mTarget && ma < mTarget * 5) {
       ma++;
-      const x = (rng() - 0.5) * 116;
-      const z = -94 + rng() * 182;
+      // Loose meadow patches read as natural drifts instead of an even carpet.
+      const patch = grassPatches[Math.floor(rng() * grassPatches.length)];
+      const x = patch.x + (rng() - 0.5) * 8.5;
+      const z = patch.z + (rng() - 0.5) * 8.5;
       if (getRoadFactor(x, z) > 0.44 || getVillageCobbleFactor(x, z) > 0.24) continue;
       if (Math.abs(z - getRiverCenterZ(x)) < 6.0) continue;
-      if (Math.hypot(x, z + 90) < 12.2) continue;
+      if (Math.hypot(x - LANDMARKS.spawn.x, z - LANDMARKS.spawn.z) < 4.2) continue;
       mClumps.push({
         x,
         y: getTerrainHeight(x, z) - 0.05,
         z,
         s: 0.78 + rng() * 0.9,
         ry: rng() * Math.PI * 2,
-        col: z < -28 ? '#4fa164' : mCols[Math.floor(rng() * mCols.length)],
+        col: z < -28 ? '#4f8e5b' : mCols[Math.floor(rng() * mCols.length)],
       });
     }
 

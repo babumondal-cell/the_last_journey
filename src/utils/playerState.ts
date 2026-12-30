@@ -20,7 +20,9 @@ export type PlayerAnimState =
   | 'read'
   | 'talk'
   | 'fishing'
-  | 'net_scoop';
+  | 'net_scoop'
+  | 'melee_attack'
+  | 'bow_shot';
 
 // High-frequency mutable fishing state shared between FishingSystem, HumanoidRig & PlayerController
 export const fishingRuntime = {

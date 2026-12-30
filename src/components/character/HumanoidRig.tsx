@@ -7,6 +7,7 @@ import { useGameStore, type FacialExpressionId } from '../../store/useGameStore'
 import { MODEL_PATHS, useCachedGLTF } from '../../systems/ModelAssets';
 import { getOrStartTexture } from '../../systems/LoadingManager';
 import { fishingRuntime, playerRuntime, type PlayerAnimState } from '../../utils/playerState';
+import { wildlifeRegistry } from '../../systems/wildlife/AnimalRegistry';
 
 // Builds a true FLAT beveled leather shoulder strap ribbon aligned along a torso CatmullRomCurve3
 function createFlatStrapGeometry(
@@ -465,6 +466,8 @@ export function EliasTraveler({
   const bodyPivotRef = useRef<THREE.Group>(null);
   const cloakRef = useRef<THREE.Mesh>(null);
   const lanternLightRef = useRef<THREE.PointLight>(null);
+  const spearMeshRef = useRef<THREE.Group | null>(null);
+  const bowMeshRef = useRef<THREE.Group | null>(null);
 
   const { scene: eliasScene } = useCachedGLTF(MODEL_PATHS.elias);
   const { animations: mixamoAnims } = useCachedGLTF(MODEL_PATHS.mixamoLocomotion);
@@ -1110,7 +1113,58 @@ export function EliasTraveler({
       created.push(ab);
     });
 
+    // Attach sleek held Hunting Spear (RightHand) & Curved Longbow (LeftHand) — shown only during combat swings/shots!
+    const weapWoodMat = new THREE.MeshStandardMaterial({ color: '#6b4928', roughness: 0.85, metalness: 0.0 });
+    const weapIronMat = new THREE.MeshStandardMaterial({ color: '#9ca4ab', roughness: 0.3, metalness: 0.86 });
+    const weapStringMat = new THREE.MeshStandardMaterial({ color: '#e5dcc8', roughness: 0.9 });
+    createdDisposables.push(weapWoodMat, weapIronMat, weapStringMat);
+
+    if (bones.RightHand) {
+      const spGrp = new THREE.Group();
+      spGrp.visible = false;
+      spGrp.position.set(0.02, 0.06, 0.02);
+      spGrp.rotation.set(Math.PI * 0.45, 0, 0);
+      const spShaftGeo = new THREE.CylinderGeometry(0.015, 0.019, 1.95, 8);
+      const spShaft = new THREE.Mesh(spShaftGeo, weapWoodMat);
+      spShaft.position.y = 0.35;
+      spGrp.add(spShaft);
+      const spTipGeo = new THREE.ConeGeometry(0.036, 0.24, 6);
+      const spTip = new THREE.Mesh(spTipGeo, weapIronMat);
+      spTip.position.y = 1.42;
+      spGrp.add(spTip);
+      bones.RightHand.add(spGrp);
+      spearMeshRef.current = spGrp;
+      created.push(spGrp);
+      createdDisposables.push(spShaftGeo, spTipGeo);
+    }
+
+    if (bones.LeftHand) {
+      const bwGrp = new THREE.Group();
+      bwGrp.visible = false;
+      bwGrp.position.set(0.0, 0.05, 0.04);
+      bwGrp.rotation.set(0, Math.PI * 0.5, 0);
+      const bowCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.08, -0.58, 0),
+        new THREE.Vector3(0.08, -0.26, 0),
+        new THREE.Vector3(0.14, 0, 0),
+        new THREE.Vector3(0.08, 0.26, 0),
+        new THREE.Vector3(-0.08, 0.58, 0),
+      ]);
+      const bowGeo = new THREE.TubeGeometry(bowCurve, 18, 0.016, 7, false);
+      bwGrp.add(new THREE.Mesh(bowGeo, weapWoodMat));
+      const strGeo = new THREE.CylinderGeometry(0.004, 0.004, 1.14, 5);
+      const str = new THREE.Mesh(strGeo, weapStringMat);
+      str.position.set(-0.075, 0, 0);
+      bwGrp.add(str);
+      bones.LeftHand.add(bwGrp);
+      bowMeshRef.current = bwGrp;
+      created.push(bwGrp);
+      createdDisposables.push(bowGeo, strGeo);
+    }
+
     return () => {
+      spearMeshRef.current = null;
+      bowMeshRef.current = null;
       created.forEach((obj) => obj.parent?.remove(obj));
       createdDisposables.forEach((d) => d.dispose());
     };
@@ -1296,6 +1350,34 @@ export function EliasTraveler({
       _rShinDir.set(0.0, -0.99, -0.04);
       _lFootDir.set(0.0, 0.0, 1.0);
       _rFootDir.set(0.0, 0.0, 1.0);
+    } else if (animState === 'melee_attack') {
+      // Athletic forward spear thrust stance!
+      const p = 1 - Math.max(0, Math.min(1, wildlifeRegistry.playerAttackTimer / 0.34));
+      const thrust = Math.sin(p * Math.PI);
+      _lArmDir.set(0.32, -0.58, 0.58 - thrust * 0.25);
+      _rArmDir.set(-0.22, -0.45 + thrust * 0.25, 0.65 + thrust * 0.32);
+      _lForeDir.set(0.12, -0.25, 0.92);
+      _rForeDir.set(-0.06, -0.05, 0.99);
+
+      _lThighDir.set(0.06, -0.84, 0.52 * thrust + 0.14);
+      _rThighDir.set(-0.06, -0.94, -0.32 * thrust - 0.12);
+      _lShinDir.set(0.02, -0.95, -0.22);
+      _rShinDir.set(-0.02, -0.98, -0.1);
+      _lFootDir.set(0.0, 0.0, 1.0);
+      _rFootDir.set(0.0, 0.0, 1.0);
+    } else if (animState === 'bow_shot') {
+      // Left arm extended aiming curved bow, right hand drawing string to cheek!
+      _lArmDir.set(0.18, -0.12, 0.96);
+      _rArmDir.set(-0.48, -0.08, 0.42);
+      _lForeDir.set(0.06, 0.0, 0.99);
+      _rForeDir.set(0.18, 0.12, 0.85);
+
+      _lThighDir.set(0.06, -0.96, 0.18);
+      _rThighDir.set(-0.06, -0.96, -0.18);
+      _lShinDir.set(0.0, -0.99, -0.08);
+      _rShinDir.set(0.0, -0.99, -0.05);
+      _lFootDir.set(0.0, 0.0, 1.0);
+      _rFootDir.set(0.0, 0.0, 1.0);
     } else if (animState === 'read') {
       _lArmDir.set(0.18, -0.82, 0.52);
       _rArmDir.set(-0.18, -0.82, 0.52);
@@ -1427,8 +1509,13 @@ export function EliasTraveler({
     aimBoneWithRef(bones.LeftFoot, root, _lFootDir, _tmpUpRef, k);
     aimBoneWithRef(bones.RightFoot, root, _rFootDir, _tmpUpRef, k);
 
-    // Natural anatomical finger flexion (eliminates stiff flat paddle hands!) — grip when fishing, athletic fist when running
-    const isGripping = animState === 'fishing' || animState === 'net_scoop' || animState === 'read';
+    // Show hunting spear or curved longbow cleanly during active attack window
+    const showWeap = wildlifeRegistry.playerAttackTimer > 0 || animState === 'melee_attack' || animState === 'bow_shot';
+    if (spearMeshRef.current) spearMeshRef.current.visible = showWeap && wildlifeRegistry.activeWeapon === 'spear';
+    if (bowMeshRef.current) bowMeshRef.current.visible = showWeap && wildlifeRegistry.activeWeapon === 'bow';
+
+    // Natural anatomical finger flexion (eliminates stiff flat paddle hands!) — grip when fishing, fighting, or running
+    const isGripping = animState === 'fishing' || animState === 'net_scoop' || animState === 'read' || animState === 'melee_attack' || animState === 'bow_shot';
     const fingerCurlScale = isGripping ? 1.85 : isRun ? 1.45 : animState === 'swim' || animState === 'dive' ? 0.38 : 1.0;
     const fingerSpec: Array<[string, number]> = [
       ['Index1', 0.16],

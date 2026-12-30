@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Crosshair,
   Fish,
   Footprints,
   Hand,
   RotateCcw,
   Sparkles,
+  Sword,
   Waves,
   X,
 } from 'lucide-react';
@@ -15,6 +17,7 @@ import { useLoadingStore } from '../../store/useLoadingStore';
 import { mobileInput, resetMobileInput } from '../../utils/mobileInput';
 import { fishingRuntime, interactableRegistry, playerRuntime } from '../../utils/playerState';
 import { fishingActions } from '../world/FishingSystem';
+import { wildlifeActions } from '../wildlife/WildlifeWorld';
 
 const JOY_MAX_RADIUS = 44;
 const JOY_DEADZONE = 0.1;
@@ -187,6 +190,8 @@ export function LandscapeHint() {
 
 export function MobileControls() {
   const phase = useGameStore((s) => s.phase);
+  const currentZone = useGameStore((s) => s.currentZone);
+  const playerDead = useGameStore((s) => s.playerDead);
   const isTouchDevice = useGameStore((s) => s.isTouchDevice);
   const touchControlsMode = useGameStore((s) => s.touchControlsMode);
   const waterState = useGameStore((s) => s.waterState);
@@ -221,10 +226,11 @@ export function MobileControls() {
     if (!shouldShow) resetMobileInput();
   }, [shouldShow]);
 
-  if (!shouldShow) return null;
+  if (!shouldShow || playerDead) return null;
 
   const inDeepWater = waterState === 'deep' || waterState === 'underwater';
   const isFishingBusy = fishingPhase !== 'idle';
+  const isOutdoor = currentZone !== 'tavern_interior' && currentZone !== 'house_interior';
 
   const triggerInteract = () => {
     if (isSittingAtFire) {
@@ -267,6 +273,34 @@ export function MobileControls() {
                 {isSittingAtFire ? 'Stand' : interactPrompt?.label ?? 'Use'}
               </span>
             </button>
+          )}
+
+          {/* Mobile Hunting Weapons (Spear & Bow) on dry/shallow outdoor land when not fishing */}
+          {!inDeepWater && !isFishingBusy && !nearFishSpotId && isOutdoor && (
+            <div className="flex items-center gap-2">
+              <button
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  wildlifeActions.meleeAttack();
+                }}
+                className="mobile-btn touch-none-strict flex items-center gap-1.5 px-3 py-2 rounded-full border-[#e6c57a]/70 bg-[#231910]/72"
+                aria-label="Spear attack"
+              >
+                <Sword className="w-3.5 h-3.5 text-[#f0cf80]" />
+                <span className="font-display text-[10px] tracking-[0.14em] uppercase">Spear</span>
+              </button>
+              <button
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  wildlifeActions.bowShot();
+                }}
+                className="mobile-btn touch-none-strict flex items-center gap-1.5 px-3 py-2 rounded-full border-[#e6c57a]/70 bg-[#231910]/72"
+                aria-label="Fire bow arrow"
+              >
+                <Crosshair className="w-3.5 h-3.5 text-[#f0cf80]" />
+                <span className="font-display text-[10px] tracking-[0.14em] uppercase">Bow</span>
+              </button>
+            </div>
           )}
 
           {/* Mobile Fishing Rod & Net buttons (replaces F / N keyboard keys whenever near the river!) */}

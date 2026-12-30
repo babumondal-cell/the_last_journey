@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { INITIAL_QUESTS, type QuestStep } from '../data/gameData';
 import { QUALITY_PROFILES } from '../data/lightingPresets';
+import { MATERIAL_META, type MaterialId } from '../data/wildlife/animalLootTables';
+import { CRAFTING_RECIPES } from '../data/wildlife/craftingRecipes';
 import {
   LANDMARKS,
   type LightingPresetId,
@@ -10,9 +12,10 @@ import {
 } from '../data/worldLayout';
 import { detectDeviceCapabilities } from '../utils/deviceCapabilities';
 import type { WaterState } from '../utils/playerState';
+import type { LootDropItem } from '../systems/wildlife/AnimalTypes';
 
 const DEVICE_CAPS = detectDeviceCapabilities();
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 export type GamePhase = 'title' | 'playing' | 'paused';
 export type FacialExpressionId = 'auto' | 'neutral' | 'smile' | 'sad' | 'fear' | 'determined';
@@ -125,14 +128,19 @@ interface GameState {
   muted: boolean;
 
   health: number;
+  hunger: number;
+  playerDead: boolean;
   waterState: WaterState;
   isSittingAtFire: boolean;
   burnFlash: number;
 
   quests: QuestStep[];
   inventory: InventoryItem[];
+  materials: Partial<Record<MaterialId, number>>;
+  upgrades: string[];
   openedChests: string[];
   doorsOpen: Record<string, boolean>;
+  harvestModal: { animalId: string; animalName: string; loot: LootDropItem[] } | null;
 
   fishCaughtTotal: number;
   caughtFishLog: Record<string, CaughtFishRecord>;
@@ -190,6 +198,14 @@ interface GameState {
   setWaterState: (ws: WaterState) => void;
   setSittingAtFire: (sitting: boolean) => void;
   damageHealth: (amount: number) => void;
+  damageHealthFromPredator: (amount: number, attackerName: string) => void;
+  respawnPlayer: () => void;
+  drainHunger: (amount: number) => void;
+  consumeFood: (material: MaterialId) => void;
+  addMaterials: (drops: LootDropItem[]) => void;
+  craftRecipe: (recipeId: string) => boolean;
+  openHarvestModal: (animalId: string, animalName: string, loot: LootDropItem[]) => void;
+  closeHarvestModal: () => void;
   healHealth: (amount: number) => void;
   addItem: (item: InventoryItem) => void;
   openChest: (chestId: string, reward: InventoryItem) => void;
@@ -289,14 +305,19 @@ export const useGameStore = create<GameState>((set, get) => ({
   muted: false,
 
   health: 100,
+  hunger: 100,
+  playerDead: false,
   waterState: 'dry',
   isSittingAtFire: false,
   burnFlash: 0,
 
   quests: INITIAL_QUESTS.map((q) => ({ ...q })),
   inventory: STARTING_INVENTORY.map((it) => ({ ...it })),
+  materials: { raw_meat: 1, leather: 1 },
+  upgrades: [],
   openedChests: [],
   doorsOpen: { tavern_door: false, house_door: false },
+  harvestModal: null,
 
   fishCaughtTotal: 0,
   caughtFishLog: {},
@@ -407,8 +428,14 @@ export const useGameStore = create<GameState>((set, get) => ({
   setSittingAtFire: (sitting) => {
     set({ isSittingAtFire: sitting });
     if (sitting) {
-      get().healHealth(20);
-      get().pushToast('Resting by the Fire', 'Warm embers ease the chill of the road. Press W or E to rise.');
+      const hasBlanket = get().upgrades.includes('wool_blanket');
+      if (hasBlanket) {
+        set({ health: 100, hunger: 100 });
+        get().pushToast('Resting with Wool Blanket', 'Warmth restores your full Health and Hunger.');
+      } else {
+        get().healHealth(20);
+        get().pushToast('Resting by the Fire', 'Warm embers ease the chill of the road. Press W or E to rise.');
+      }
     }
   },
 
@@ -417,6 +444,90 @@ export const useGameStore = create<GameState>((set, get) => ({
       health: Math.max(15, s.health - amount),
       burnFlash: s.burnFlash + 1,
     })),
+
+  damageHealthFromPredator: (amount, attackerName) => {
+    const prev = get().health;
+    const next = Math.max(0, prev - amount);
+    set((s) => ({
+      health: next,
+      burnFlash: s.burnFlash + 1,
+      playerDead: next <= 0,
+    }));
+    if (next <= 0) {
+      get().pushToast('Fallen in the Wild', `${attackerName} overwhelmed Elias.`);
+    } else {
+      get().pushToast(`${attackerName} Struck!`, `-${amount} Health`);
+    }
+  },
+
+  respawnPlayer: () => {
+    set({
+      health: 100,
+      hunger: 85,
+      playerDead: false,
+      harvestModal: null,
+      teleportRequest: {
+        x: LANDMARKS.spawn.x,
+        z: LANDMARKS.spawn.z,
+        yaw: LANDMARKS.spawn.yaw,
+        zone: 'mountain_road',
+        nonce: Date.now(),
+      },
+    });
+    get().pushToast('Recovered', 'Elias awoke back along the Mountain Road.');
+  },
+
+  drainHunger: (amount) =>
+    set((s) => ({ hunger: Math.max(0, s.hunger - amount) })),
+
+  consumeFood: (material) => {
+    const meta = MATERIAL_META[material];
+    const have = get().materials[material] ?? 0;
+    if (have <= 0 || meta.category !== 'food') return;
+    set((s) => ({
+      materials: { ...s.materials, [material]: have - 1 },
+      hunger: Math.min(100, s.hunger + (meta.hungerRestore ?? 10)),
+      health: Math.min(100, s.health + (meta.healthRestore ?? 5)),
+    }));
+    get().pushToast(`Ate ${meta.name}`, `+${meta.hungerRestore ?? 10} Hunger, +${meta.healthRestore ?? 5} Health.`);
+  },
+
+  addMaterials: (drops) => {
+    if (drops.length === 0) return;
+    set((s) => {
+      const next = { ...s.materials };
+      for (const d of drops) {
+        next[d.material] = (next[d.material] ?? 0) + d.qty;
+      }
+      return { materials: next };
+    });
+    const summary = drops.map((d) => `+${d.qty} ${MATERIAL_META[d.material].name}`).join(' · ');
+    get().pushToast('Resources Collected', summary);
+  },
+
+  craftRecipe: (recipeId) => {
+    const rec = CRAFTING_RECIPES.find((r) => r.id === recipeId);
+    if (!rec) return false;
+    const st = get();
+    if (rec.unlockUpgrade && st.upgrades.includes(rec.unlockUpgrade.id)) return false;
+    for (const ing of rec.ingredients) {
+      if ((st.materials[ing.material] ?? 0) < ing.qty) return false;
+    }
+    const nextMats = { ...st.materials };
+    for (const ing of rec.ingredients) {
+      nextMats[ing.material] = (nextMats[ing.material] ?? 0) - ing.qty;
+    }
+    if (rec.outputMaterial) {
+      nextMats[rec.outputMaterial.material] = (nextMats[rec.outputMaterial.material] ?? 0) + rec.outputMaterial.qty;
+    }
+    const nextUpgrades = rec.unlockUpgrade ? [...st.upgrades, rec.unlockUpgrade.id] : st.upgrades;
+    set({ materials: nextMats, upgrades: nextUpgrades });
+    get().pushToast(`Crafted ${rec.name}`, rec.unlockUpgrade ? rec.unlockUpgrade.effect : 'Added to your satchel.');
+    return true;
+  },
+
+  openHarvestModal: (animalId, animalName, loot) => set({ harvestModal: { animalId, animalName, loot } }),
+  closeHarvestModal: () => set({ harvestModal: null }),
 
   healHealth: (amount) =>
     set((s) => ({ health: Math.min(100, s.health + amount) })),
@@ -641,8 +752,11 @@ export const useGameStore = create<GameState>((set, get) => ({
         weather: s.weather,
         quality: s.quality,
         health: s.health,
+        hunger: s.hunger,
         quests: s.quests,
         inventory: s.inventory,
+        materials: s.materials,
+        upgrades: s.upgrades,
         openedChests: s.openedChests,
         doorsOpen: s.doorsOpen,
         secretRoomOpen: s.secretRoomOpen,
@@ -674,8 +788,12 @@ export const useGameStore = create<GameState>((set, get) => ({
         lightingPreset: d.lightingPreset ?? 'MORNING',
         weather: d.weather ?? 'mist',
         health: d.health ?? 100,
+        hunger: d.hunger ?? 100,
+        playerDead: false,
         quests: Array.isArray(d.quests) ? d.quests : INITIAL_QUESTS.map((q) => ({ ...q })),
         inventory: Array.isArray(d.inventory) ? d.inventory : STARTING_INVENTORY.map((x) => ({ ...x })),
+        materials: d.materials ?? { raw_meat: 1, leather: 1 },
+        upgrades: Array.isArray(d.upgrades) ? d.upgrades : [],
         openedChests: d.openedChests ?? [],
         doorsOpen: d.doorsOpen ?? { tavern_door: false, house_door: false },
         secretRoomOpen: Boolean(d.secretRoomOpen),
@@ -712,10 +830,15 @@ export const useGameStore = create<GameState>((set, get) => ({
       autoLightingByZone: true,
       weather: 'mist',
       health: 100,
+      hunger: 100,
+      playerDead: false,
       waterState: 'dry',
       isSittingAtFire: false,
       quests: INITIAL_QUESTS.map((q) => ({ ...q })),
       inventory: STARTING_INVENTORY.map((x) => ({ ...x })),
+      materials: { raw_meat: 1, leather: 1 },
+      upgrades: [],
+      harvestModal: null,
       openedChests: [],
       doorsOpen: { tavern_door: false, house_door: false },
       secretRoomOpen: false,

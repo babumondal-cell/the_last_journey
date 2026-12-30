@@ -2,6 +2,8 @@ import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { GameWorld } from './GameWorld';
 import { DialogueModal, DocumentModal } from './components/ui/DocumentAndDialogueModals';
 import { FishingHUD } from './components/ui/FishingHUD';
+import { HarvestInteraction } from './components/wildlife/HarvestInteraction';
+import { WildlifeHUD } from './components/wildlife/WildlifeHUD';
 import { HUD } from './components/ui/HUD';
 import { InventoryModal } from './components/ui/InventoryModal';
 import { LoadingScreen } from './components/ui/LoadingScreen';
@@ -64,7 +66,9 @@ export function App() {
       {phase === 'title' && <TitleScreen />}
       {phase === 'playing' && <HUD />}
       {phase === 'playing' && <FishingHUD />}
+      {phase === 'playing' && <WildlifeHUD />}
       {phase === 'playing' && <MobileControls />}
+      <HarvestInteraction />
 
       <DocumentModal />
       <DialogueModal />

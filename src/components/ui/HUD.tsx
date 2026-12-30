@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import {
   Backpack,
   Compass,
+  Flame,
   Heart,
   Image as ImageIcon,
   Map as MapIcon,
@@ -131,6 +132,7 @@ export function HUD() {
   const toggleInventory = useGameStore((s) => s.toggleInventory);
   const saveGame = useGameStore((s) => s.saveGame);
   const health = useGameStore((s) => s.health);
+  const hunger = useGameStore((s) => s.hunger);
   const waterState = useGameStore((s) => s.waterState);
   const fpsEstimate = useGameStore((s) => s.fpsEstimate);
   const quality = useGameStore((s) => s.quality);
@@ -185,10 +187,17 @@ export function HUD() {
             <span className="text-[11px] text-[#e0d4bc]/90">{zoneMeta.subtitle}</span>
             <div className="flex items-center gap-2 mt-0.5">
               <Heart className="w-3 h-3 text-[#c85a4a] fill-[#c85a4a]" />
-              <div className="w-24 h-1.5 bg-white/15 rounded-full overflow-hidden">
+              <div className="w-20 h-1.5 bg-white/15 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-[#b84638] to-[#de785c] transition-all duration-300"
                   style={{ width: `${health}%` }}
+                />
+              </div>
+              <Flame className="w-3 h-3 text-[#d89c4a] fill-[#d89c4a] ml-1" />
+              <div className="w-16 h-1.5 bg-white/15 rounded-full overflow-hidden" title={`Hunger ${Math.round(hunger)}%`}>
+                <div
+                  className="h-full bg-gradient-to-r from-[#b37a32] to-[#ebc06a] transition-all duration-300"
+                  style={{ width: `${hunger}%` }}
                 />
               </div>
               {waterState !== 'dry' && (
@@ -332,7 +341,9 @@ export function HUD() {
             <span>C/Ctrl Crouch</span>
             <span>Space Jump/Surface</span>
             <span>Ctrl Dive</span>
-            <span>E Interact</span>
+            <span>E Interact/Harvest</span>
+            <span>Q Spear</span>
+            <span>R Bow</span>
             <span>F Fish</span>
             <span>N Net</span>
             <span>I Satchel</span>

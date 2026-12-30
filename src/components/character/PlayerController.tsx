@@ -25,6 +25,7 @@ import {
 } from '../../utils/collisionWorld';
 import { consumeMobileCameraDelta, mobileInput } from '../../utils/mobileInput';
 import { fishingRuntime, interactableRegistry, playerRuntime, type PlayerAnimState } from '../../utils/playerState';
+import { wildlifeRegistry } from '../../systems/wildlife/AnimalRegistry';
 import { EliasTraveler } from './HumanoidRig';
 
 const GRAVITY = -22;
@@ -113,6 +114,8 @@ export function PlayerController() {
   const showGallery = useGameStore((s) => s.showGallery);
   const showMap = useGameStore((s) => s.showMap);
   const showInventory = useGameStore((s) => s.showInventory);
+  const playerDead = useGameStore((s) => s.playerDead);
+  const harvestModal = useGameStore((s) => s.harvestModal);
   const isSittingAtFire = useGameStore((s) => s.isSittingAtFire);
   const setSittingAtFire = useGameStore((s) => s.setSittingAtFire);
   const setWaterState = useGameStore((s) => s.setWaterState);
@@ -132,6 +135,8 @@ export function PlayerController() {
   const uiBlocked =
     phase !== 'playing' ||
     loadingVisible ||
+    playerDead ||
+    Boolean(harvestModal) ||
     Boolean(activeDocumentId) ||
     Boolean(activeDialogueId) ||
     showSettings ||
@@ -635,6 +640,7 @@ export function PlayerController() {
     else if (ws === 'deep' || ws === 'underwater') {
       nextAnim = playerRuntime.isDiving ? 'dive' : playerRuntime.speed > 0.4 ? 'swim' : 'tread_water';
     } else if (ws === 'shallow' && playerRuntime.speed > 0.4) nextAnim = 'shallow_walk';
+    else if (wildlifeRegistry.playerAttackTimer > 0) nextAnim = wildlifeRegistry.activeWeapon === 'bow' ? 'bow_shot' : 'melee_attack';
     else if (playerRuntime.interactTimer > 0) nextAnim = 'interact';
     else if (!playerRuntime.grounded) nextAnim = playerRuntime.verticalVel > 0.4 ? 'jump' : 'fall';
     else if (playerRuntime.landTimer > 0) nextAnim = 'land';

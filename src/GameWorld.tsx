@@ -11,6 +11,7 @@ import { ProximityLightPool } from './components/rendering/ProximityLights';
 import { SceneWarmup } from './components/rendering/SceneWarmup';
 import { Terrain } from './components/world/Terrain';
 import { FishingSystem } from './components/world/FishingSystem';
+import { WildlifeWorld } from './components/wildlife/WildlifeWorld';
 import { VegetationSystem } from './components/world/VegetationSystem';
 import { WaterSystem } from './components/world/WaterSystem';
 import { DarkForestAndRuins } from './components/locations/DarkForestAndRuins';
@@ -43,6 +44,7 @@ function SceneContent() {
             <Terrain />
             <WaterSystem />
             <FishingSystem />
+            <WildlifeWorld />
             <VegetationSystem />
             <MountainRoadAndBridge />
             <RavenbrookVillage />

@@ -338,72 +338,86 @@ export function VegetationSystem() {
     return mergeGeometries([p1, p2, p3], false)!;
   }, []);
 
-  // Materials with real alpha-cutout + subtle vertex wind sway
+  // Materials with real alpha-cutout + painterly sunlit canopy gradients + rolling traveling wind wave!
   const windTimeRef = useRef({ value: 0 });
   const { oakLeafMat, spruceLeafMat, barkMat, meadowGrassMat } = useMemo(() => {
-    const attachWind = (mat: THREE.MeshStandardMaterial, amp: number) => {
+    const attachCanopyShader = (mat: THREE.MeshStandardMaterial, amp: number, yLow: number, yHigh: number) => {
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.uWindTime = windTimeRef.current;
         shader.vertexShader =
-          `uniform float uWindTime;\n` +
+          `uniform float uWindTime;
+           varying float vCanopyH;\n` +
           shader.vertexShader.replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
-             float windMask = smoothstep(1.2, 7.5, position.y);
-             float phase = instanceMatrix[3].x * 0.19 + instanceMatrix[3].z * 0.17;
-             transformed.x += sin(uWindTime * 1.15 + phase + position.y * 0.4) * ${amp.toFixed(3)} * windMask;
-             transformed.z += cos(uWindTime * 0.92 + phase * 1.3) * ${(amp * 0.7).toFixed(3)} * windMask;`
+             vCanopyH = clamp((position.y - ${yLow.toFixed(2)}) / ${(yHigh - yLow).toFixed(2)}, 0.0, 1.0);
+             float windMask = smoothstep(${yLow.toFixed(2)}, ${yHigh.toFixed(2)}, position.y);
+             float wx = instanceMatrix[3].x;
+             float wz = instanceMatrix[3].z;
+             float wave = sin(uWindTime * 1.45 + wx * 0.12 + wz * 0.09);
+             transformed.x += (wave * 0.8 + sin(uWindTime * 2.1 + position.y * 0.5 + wx * 0.25) * 0.3) * ${amp.toFixed(3)} * windMask;
+             transformed.z += cos(uWindTime * 1.1 + wz * 0.14 + wx * 0.08) * ${(amp * 0.65).toFixed(3)} * windMask;`
+          );
+        shader.fragmentShader =
+          `varying float vCanopyH;\n` +
+          shader.fragmentShader.replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>
+             // Stylized painterly sunlit crown vs cool teal-emerald underside gradient!
+             vec3 shadeTint = mix(vec3(0.55, 0.72, 0.78), vec3(1.24, 1.18, 0.80), vCanopyH);
+             diffuseColor.rgb *= shadeTint;`
           );
       };
+      mat.customProgramCacheKey = () => `tlj-painterly-canopy-${amp}-${yLow}-${yHigh}`;
     };
 
     const bm = new THREE.MeshStandardMaterial({
       map: barkMap,
       normalMap: barkNrm,
-      normalScale: new THREE.Vector2(1.25, 1.25),
-      roughness: 0.95,
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      roughness: 0.92,
       metalness: 0.0,
-      color: '#7a6c5e',
-      envMapIntensity: 0.45,
+      color: '#9e8266',
+      envMapIntensity: 0.68,
     });
 
     const olm = new THREE.MeshStandardMaterial({
       map: oakLeafMap,
       normalMap: oakLeafNrm,
-      normalScale: new THREE.Vector2(0.7, 0.7),
+      normalScale: new THREE.Vector2(0.5, 0.5),
       alphaTest: 0.34,
       side: THREE.DoubleSide,
-      roughness: 0.86,
+      roughness: 0.78,
       metalness: 0.0,
-      emissive: '#222b18',
-      emissiveIntensity: 0.32,
-      envMapIntensity: 0.92,
+      emissive: '#30331c',
+      emissiveIntensity: 0.16,
+      envMapIntensity: 1.0,
     });
-    attachWind(olm, 0.18);
+    attachCanopyShader(olm, 0.24, 2.2, 7.6);
 
     const spm = new THREE.MeshStandardMaterial({
       map: spruceMap,
       alphaTest: 0.30,
       side: THREE.DoubleSide,
-      roughness: 0.86,
+      roughness: 0.78,
       metalness: 0.0,
-      emissive: '#1e2c1c',
-      emissiveIntensity: 0.42,
-      envMapIntensity: 0.95,
+      emissive: '#16382b',
+      emissiveIntensity: 0.22,
+      envMapIntensity: 1.0,
     });
-    attachWind(spm, 0.12);
+    attachCanopyShader(spm, 0.16, 1.8, 10.5);
 
     const mgMat = new THREE.MeshStandardMaterial({
       map: meadowGrassMap,
-      alphaTest: 0.35,
+      alphaTest: 0.34,
       side: THREE.DoubleSide,
-      roughness: 0.9,
+      roughness: 0.82,
       metalness: 0.0,
-      emissive: '#222814',
-      emissiveIntensity: 0.22,
-      envMapIntensity: 0.72,
+      emissive: '#284a16',
+      emissiveIntensity: 0.15,
+      envMapIntensity: 0.88,
     });
-    attachWind(mgMat, 0.09);
+    attachCanopyShader(mgMat, 0.18, 0.05, 0.72);
 
     return { oakLeafMat: olm, spruceLeafMat: spm, barkMat: bm, meadowGrassMat: mgMat };
   }, [barkMap, barkNrm, oakLeafMap, oakLeafNrm, spruceMap, meadowGrassMap]);
@@ -448,8 +462,8 @@ export function VegetationSystem() {
       if (inForest && roll > 0.88) {
         snagList.push({ x, y, z, s: 0.85 + rng() * 0.58, ry: rng() * Math.PI * 2 });
       } else if ((inMountain && roll < 0.72) || (!inMountain && roll < 0.44)) {
-        // Rich muted alpine spruce tones (no neon green!)
-        const pineTints = ['#586e54', '#62765a', '#4f654d', '#6e7e5e'];
+        // Vibrant painterly teal-emerald alpine pine tones
+        const pineTints = ['#35855e', '#409668', '#2c7656', '#4ba470'];
         spruceList.push({
           x,
           y,
@@ -459,8 +473,8 @@ export function VegetationSystem() {
           col: pineTints[Math.floor(rng() * pineTints.length)],
         });
       } else {
-        // Natural European autumn-olive broadleaf tones
-        const oakTints = ['#8b945e', '#a38e59', '#738256', '#a8874f', '#6d7b52'];
+        // Sunlit emerald-chartreuse & warm golden-amber painterly oak tones
+        const oakTints = ['#70ba40', '#84c94b', '#5daa42', '#d9a43b', '#e09338'];
         oakList.push({
           x,
           y,
@@ -555,10 +569,10 @@ export function VegetationSystem() {
     const fCount = Math.round(28 * profile.vegetationDensity);
     const sCount = Math.round(14 * profile.vegetationDensity);
 
-    // Lightweight crossed-quad meadow grass drifts blended cleanly to terrain olive palette
+    // Lightweight crossed-quad meadow grass drifts blended cleanly to vibrant sunlit meadow palette
     const mClumps: Array<{ x: number; y: number; z: number; s: number; ry: number; col: string }> = [];
     const mTarget = profile.grassCount;
-    const mCols = ['#848f58', '#798552', '#949862', '#6e7c4c', '#828a56'];
+    const mCols = ['#74b844', '#86c94c', '#63a83d', '#9ad455', '#6eb046'];
     let ma = 0;
     while (mClumps.length < mTarget && ma < mTarget * 5) {
       ma++;
@@ -571,9 +585,9 @@ export function VegetationSystem() {
         x,
         y: getTerrainHeight(x, z) - 0.05,
         z,
-        s: 0.72 + rng() * 0.85,
+        s: 0.78 + rng() * 0.9,
         ry: rng() * Math.PI * 2,
-        col: z < -28 ? '#7b8a62' : mCols[Math.floor(rng() * mCols.length)],
+        col: z < -28 ? '#4fa164' : mCols[Math.floor(rng() * mCols.length)],
       });
     }
 
@@ -772,16 +786,16 @@ export function VegetationSystem() {
       />
 
       {/* REAL photogrammetry Poly Haven grass clumps (lightest clean sub-meshes!) */}
-      <InstancedGLTFScatter model="grass1" transforms={grass1Transforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#7f8856" />
-      <InstancedGLTFScatter model="grass2" transforms={grass2Transforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#727d4e" />
+      <InstancedGLTFScatter model="grass1" transforms={grass1Transforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#76ba42" />
+      <InstancedGLTFScatter model="grass2" transforms={grass2Transforms} pickMeshIndex={0} alphaTest={0.35} tintColor="#62ab3e" />
 
-      {/* REAL ferns, shrubs, nettles, bushes & wildflowers using lightest sub-mesh in each pack (up to 11x fewer tris!) */}
-      <InstancedGLTFScatter model="fern" transforms={fernTransforms} pickMeshIndex={2} alphaTest={0.35} tintColor="#78885f" />
-      <InstancedGLTFScatter model="shrub2" transforms={shrub2Transforms} pickMeshIndex={3} alphaTest={0.35} tintColor="#76845c" />
-      <InstancedGLTFScatter model="shrub3" transforms={shrub3Transforms} pickMeshIndex={2} alphaTest={0.35} tintColor="#728058" />
-      <InstancedGLTFScatter model="bush" transforms={bushTransforms} pickMeshIndex={4} alphaTest={0.35} tintColor="#79825c" />
-      <InstancedGLTFScatter model="nettle" transforms={nettleTransforms} pickMeshIndex={3} alphaTest={0.35} tintColor="#73835a" />
-      <InstancedGLTFScatter model="flower" transforms={flowerTransforms} pickMeshIndex={4} alphaTest={0.35} tintColor="#cfc298" />
+      {/* REAL ferns, shrubs, nettles, bushes & wildflowers using lightest sub-mesh in each pack */}
+      <InstancedGLTFScatter model="fern" transforms={fernTransforms} pickMeshIndex={2} alphaTest={0.35} tintColor="#4da35c" />
+      <InstancedGLTFScatter model="shrub2" transforms={shrub2Transforms} pickMeshIndex={3} alphaTest={0.35} tintColor="#5db04e" />
+      <InstancedGLTFScatter model="shrub3" transforms={shrub3Transforms} pickMeshIndex={2} alphaTest={0.35} tintColor="#4c9f52" />
+      <InstancedGLTFScatter model="bush" transforms={bushTransforms} pickMeshIndex={4} alphaTest={0.35} tintColor="#62b548" />
+      <InstancedGLTFScatter model="nettle" transforms={nettleTransforms} pickMeshIndex={3} alphaTest={0.35} tintColor="#4e9e56" />
+      <InstancedGLTFScatter model="flower" transforms={flowerTransforms} pickMeshIndex={4} alphaTest={0.35} tintColor="#fff0a8" />
     </group>
   );
 }

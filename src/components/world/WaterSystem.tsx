@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { LIGHTING_PRESETS } from '../../data/lightingPresets';
 import { LANDMARKS, WATER_LEVEL, getRiverCenterZ } from '../../data/worldLayout';
+import { useGameStore } from '../../store/useGameStore';
 import { createSoftGlowTexture, getTiledTextureSet } from '../../systems/TextureLibrary';
 
 const WATER_VERT = /* glsl */ `
@@ -49,29 +51,33 @@ const WATER_FRAG = /* glsl */ `
     float n2 = noise(flowB);
     float ripple = (n1 * 0.55 + n2 * 0.45);
 
-    // Edge foam along riverbanks
+    // Crisp stylized edge foam along riverbanks
     float edgeDist = abs(vUv.y - 0.5) * 2.0;
-    float foam = smoothstep(0.66, 0.96, edgeDist + (ripple - 0.45) * 0.32);
+    float foam = smoothstep(0.64, 0.94, edgeDist + (ripple - 0.45) * 0.42);
 
-    vec3 nrm = normalize(vec3((n1 - 0.5) * 0.62, 1.0, (n2 - 0.5) * 0.68));
+    // Stylized caustic light ribbons dancing across crystal turquoise water
+    float c1 = noise(flowA * 1.9 + vec2(ripple * 0.6));
+    float c2 = noise(flowB * 2.1 - vec2(ripple * 0.5));
+    float caustic = smoothstep(0.66, 0.86, c1 * 0.52 + c2 * 0.48);
+
+    vec3 nrm = normalize(vec3((n1 - 0.5) * 0.48, 1.0, (n2 - 0.5) * 0.54));
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
-    float fresnel = pow(1.0 - max(dot(viewDir, nrm), 0.0), 2.8);
+    float fresnel = pow(1.0 - max(dot(viewDir, nrm), 0.0), 2.5);
 
-    vec3 baseCol = mix(uDeepColor, uShallowColor, clamp(edgeDist * 0.72 + ripple * 0.34, 0.0, 1.0));
-    float streak = smoothstep(0.62, 0.88, ripple);
-    baseCol += vec3(0.08, 0.14, 0.15) * streak;
-    vec3 skyReflect = mix(vec3(0.24, 0.36, 0.44), uSunColor * 0.75, 0.35);
-    vec3 col = mix(baseCol, skyReflect, fresnel * 0.45);
+    vec3 baseCol = mix(uDeepColor, uShallowColor, clamp(edgeDist * 0.82 + ripple * 0.30, 0.0, 1.0));
+    baseCol += vec3(0.24, 0.42, 0.46) * caustic * 0.55;
+    vec3 skyReflect = mix(vec3(0.36, 0.72, 0.95), uSunColor * 0.92, 0.28);
+    vec3 col = mix(baseCol, skyReflect, fresnel * 0.42);
 
-    // Sun glints across moving stream
+    // Sparkling crisp sunlit highlights
     vec3 halfVec = normalize(normalize(uSunDir) + viewDir);
-    float spec = pow(max(dot(nrm, halfVec), 0.0), 48.0) * 1.95;
-    col += uSunColor * spec;
+    float spec = smoothstep(0.65, 0.95, pow(max(dot(nrm, halfVec), 0.0), 42.0) * 2.1);
+    col += uSunColor * spec * 1.15;
 
-    // White foam streaks
-    col = mix(col, vec3(0.84, 0.88, 0.88), foam * 0.62);
+    // Bright clean stylized white shoreline foam
+    col = mix(col, vec3(0.92, 0.98, 1.0), foam * 0.58);
 
-    float alpha = mix(0.88, 0.3, smoothstep(0.8, 1.0, edgeDist));
+    float alpha = mix(0.84, 0.28, smoothstep(0.82, 1.0, edgeDist));
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -85,7 +91,7 @@ const FALL_FRAG = /* glsl */ `
     float bright = smoothstep(0.18, 0.55, flow) * (1.0 - smoothstep(0.55, 0.96, flow));
     float edgeFade = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
     float alpha = (0.34 + bright * 0.44) * edgeFade;
-    vec3 col = mix(vec3(0.52, 0.68, 0.76), vec3(0.92, 0.96, 0.98), bright * 0.8 + 0.15);
+    vec3 col = mix(vec3(0.36, 0.78, 0.92), vec3(0.95, 0.99, 1.0), bright * 0.85 + 0.15);
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -117,10 +123,10 @@ export function WaterSystem() {
         depthWrite: false,
         uniforms: {
           uTime: { value: 0 },
-          uSunDir: { value: new THREE.Vector3(-0.7, 0.4, 0.3).normalize() },
-          uSunColor: { value: new THREE.Color('#ffd39b') },
-          uDeepColor: { value: new THREE.Color('#0c2126') },
-          uShallowColor: { value: new THREE.Color('#22464b') },
+          uSunDir: { value: new THREE.Vector3(0.7, 0.5, 0.4).normalize() },
+          uSunColor: { value: new THREE.Color('#fff2cc') },
+          uDeepColor: { value: new THREE.Color('#1276a1') },
+          uShallowColor: { value: new THREE.Color('#3fd4d9') },
         },
       }),
     []
@@ -146,12 +152,16 @@ export function WaterSystem() {
   );
 
   const rockTex = useMemo(() => getTiledTextureSet('rock', 2, 2), []);
-  const mistTex = useMemo(() => createSoftGlowTexture('rgba(222,235,240,1)', 'rgba(200,220,230,0)'), []);
+  const mistTex = useMemo(() => createSoftGlowTexture('rgba(235,249,255,1)', 'rgba(205,240,255,0)'), []);
   const mistRef = useRef<THREE.Group>(null);
+  const lightingPreset = useGameStore((s) => s.lightingPreset);
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
+    const p = LIGHTING_PRESETS[lightingPreset];
     waterMat.uniforms.uTime.value = t;
+    waterMat.uniforms.uSunDir.value.set(...p.sunPosition).normalize();
+    waterMat.uniforms.uSunColor.value.set(p.sunColor);
     fallMat.uniforms.uTime.value = t;
     if (mistRef.current) {
       mistRef.current.children.forEach((child, i) => {
@@ -187,16 +197,16 @@ export function WaterSystem() {
             normalMap={rockTex.normalMap}
             roughnessMap={rockTex.armMap}
             roughness={0.95}
-            color="#6f6e68"
+            color="#989e9e"
           />
         </mesh>
         <mesh position={[-5.5, 2.2, -1.6]} scale={[5.5, 6.2, 4.2]} castShadow receiveShadow>
           <dodecahedronGeometry args={[1, 1]} />
-          <meshStandardMaterial map={rockTex.map} normalMap={rockTex.normalMap} roughness={0.94} color="#5e625a" />
+          <meshStandardMaterial map={rockTex.map} normalMap={rockTex.normalMap} roughness={0.94} color="#7d9486" />
         </mesh>
         <mesh position={[5.8, 2.6, -1.5]} scale={[5.2, 6.5, 4.5]} castShadow receiveShadow>
           <dodecahedronGeometry args={[1, 1]} />
-          <meshStandardMaterial map={rockTex.map} normalMap={rockTex.normalMap} roughness={0.94} color="#5b5f57" />
+          <meshStandardMaterial map={rockTex.map} normalMap={rockTex.normalMap} roughness={0.94} color="#7a9182" />
         </mesh>
 
         {/* Animated waterfall sheet */}

@@ -67,7 +67,7 @@ export function AtmosphericEffects() {
       z: (Math.random() - 0.5) * 42,
       spd: 0.4 + Math.random() * 0.65,
       ph: Math.random() * Math.PI * 2,
-      col: Math.random() > 0.45 ? '#b37a3b' : '#6c7c41',
+      col: Math.random() > 0.55 ? '#ffe68c' : Math.random() > 0.45 ? '#96e67a' : '#ffd8e8',
     }));
   }, [leafCount]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -168,10 +168,16 @@ export function AtmosphericEffects() {
             map={glowTex}
             size={isInterior ? 0.14 : 0.22}
             transparent
-            opacity={isInterior ? 0.52 : currentZone === 'ancient_ruins' ? 0.62 : 0.42}
+            opacity={isInterior ? 0.52 : currentZone === 'ancient_ruins' ? 0.72 : 0.62}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
-            color={currentZone === 'ancient_ruins' ? '#a5c8ff' : '#ffdca2'}
+            color={
+              currentZone === 'ancient_ruins'
+                ? '#b0e6ff'
+                : currentZone === 'dark_forest'
+                ? '#c8ffa6'
+                : '#fff2a8'
+            }
           />
         </points>
       )}
@@ -214,10 +220,12 @@ const VISTA_FRAG = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vec4 tex = texture2D(uMap, vUv);
-    float edgeX = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));
-    float edgeY = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.72, 1.0, vUv.y));
+    float edgeX = smoothstep(0.0, 0.2, vUv.x) * (1.0 - smoothstep(0.8, 1.0, vUv.x));
+    float edgeY = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.7, 1.0, vUv.y));
     float alpha = edgeX * edgeY * uOpacity;
-    gl_FragColor = vec4(tex.rgb, alpha);
+    // Softly blend distant mountain paintings into cerulean open-air aerial perspective (linear)
+    vec3 airCol = mix(tex.rgb, vec3(0.38, 0.70, 0.92), 0.62);
+    gl_FragColor = vec4(airCol, alpha);
   }
 `;
 
@@ -272,7 +280,7 @@ function HorizonBackdropRing() {
         fog: false,
         uniforms: {
           uMap: { value: tex },
-          uOpacity: { value: 0.30 },
+          uOpacity: { value: 0.16 },
         },
       });
     });

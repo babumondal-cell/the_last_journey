@@ -299,7 +299,11 @@ export function HUD() {
         {toast && (
           <div
             className={`glass-panel px-5 py-2.5 rounded-sm border-[#e2be73]/55 text-center animate-fade-up ${
-              nearFishSpotId || fishingPhase !== 'idle' ? 'mb-20 sm:mb-20' : ''
+              nearFishSpotId || fishingPhase !== 'idle'
+                ? interactPrompt && !showTouchUI
+                  ? 'mb-[4.75rem] sm:mb-[4.75rem]'
+                  : 'mb-[7.5rem] sm:mb-[7.5rem]'
+                : ''
             }`}
           >
             <div className="font-display text-xs tracking-[0.22em] uppercase text-[#e6c57a]">

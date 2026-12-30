@@ -7,7 +7,7 @@ import { useGameStore } from '../../store/useGameStore';
 import { getCachedHDRI } from '../../systems/LoadingManager';
 import { playerRuntime } from '../../utils/playerState';
 
-// Smooth atmospheric sky gradient dome with sun glow halo
+// Painterly open-air sky dome with drifting stylized cumulus clouds, sunlit halo & night stars
 const SKY_VERT = /* glsl */ `
   varying vec3 vWorldPos;
   void main() {
@@ -22,14 +22,71 @@ const SKY_FRAG = /* glsl */ `
   uniform vec3 uHorizon;
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
+  uniform float uTime;
+  uniform float uNightMix;
   varying vec3 vWorldPos;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+  float fbmCloud(vec2 p) {
+    float v = 0.0;
+    float a = 0.55;
+    for (int i = 0; i < 4; i++) {
+      v += a * noise(p);
+      p = p * 2.04 + vec2(1.7, 9.2);
+      a *= 0.48;
+    }
+    return v;
+  }
+
   void main() {
     vec3 dir = normalize(vWorldPos);
-    float h = clamp(dir.y * 0.85 + 0.08, 0.0, 1.0);
-    vec3 col = mix(uHorizon, uTop, pow(h, 0.62));
-    float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-    col += uSunColor * pow(sunAmt, 14.0) * 0.34;
-    col += uSunColor * pow(sunAmt, 220.0) * 0.95;
+    float h = clamp(dir.y * 0.92 + 0.05, 0.0, 1.0);
+    vec3 midSky = mix(uHorizon, uTop, 0.42) * 1.06;
+    vec3 col = mix(uHorizon, midSky, smoothstep(0.0, 0.34, h));
+    col = mix(col, uTop, smoothstep(0.28, 0.95, h));
+
+    // Sunlit disc + soft golden atmospheric scatter halo
+    vec3 sDir = normalize(uSunDir);
+    float sunAmt = max(dot(dir, sDir), 0.0);
+    col += uSunColor * pow(sunAmt, 9.0) * mix(0.26, 0.14, uNightMix);
+    col += uSunColor * smoothstep(0.9965, 0.9992, sunAmt) * mix(1.35, 0.85, uNightMix);
+
+    // Painterly drifting stylized cumulus clouds (crisp white tops, soft azure undersides!)
+    if (dir.y > 0.02) {
+      vec2 cUv = dir.xz / (dir.y + 0.24) * 1.12 + vec2(uTime * 0.014, uTime * 0.005);
+      float cBase = fbmCloud(cUv);
+      float cDetail = fbmCloud(cUv * 2.1 - vec2(uTime * 0.008, 0.0));
+      float cloud = smoothstep(0.46, 0.66, cBase * 0.78 + cDetail * 0.22);
+      // Soft horizon fade so clouds float airily above mountains
+      float fade = smoothstep(0.03, 0.16, dir.y) * (1.0 - smoothstep(0.84, 1.0, dir.y) * 0.35);
+      // Warm sunlit crest vs cool cerulean cloud underside
+      float rimLight = smoothstep(0.38, 0.78, cDetail + sunAmt * 0.35);
+      vec3 cloudShadow = mix(uHorizon, uTop, 0.32) * 0.88;
+      vec3 cloudLit = mix(vec3(0.98, 0.99, 1.0), uSunColor * 1.08, 0.28);
+      vec3 cloudCol = mix(cloudShadow, cloudLit, rimLight);
+      col = mix(col, cloudCol, cloud * fade * mix(0.88, 0.26, uNightMix));
+    }
+
+    // Twinkling stylized stars on Night / Ruins skies
+    if (uNightMix > 0.05 && dir.y > 0.08) {
+      vec2 sUv = floor((dir.xz / (dir.y + 0.35)) * 180.0);
+      float star = step(0.994, hash(sUv));
+      float twinkle = 0.65 + 0.35 * sin(uTime * 2.4 + hash(sUv + 3.1) * 40.0);
+      col += vec3(0.86, 0.94, 1.0) * star * twinkle * uNightMix * smoothstep(0.08, 0.38, dir.y);
+    }
+
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -76,6 +133,8 @@ export function LightingSystem() {
           uHorizon: { value: new THREE.Color(preset.skyHorizon) },
           uSunDir: { value: new THREE.Vector3(...preset.sunPosition).normalize() },
           uSunColor: { value: new THREE.Color(preset.sunColor) },
+          uTime: { value: 0 },
+          uNightMix: { value: 0 },
         },
       }),
     []
@@ -118,7 +177,7 @@ export function LightingSystem() {
     const dt = Math.min(rawDelta, 0.05);
     const lerpK = 1 - Math.exp(-dt * 2.2);
 
-    const weatherFogScale = weather === 'rain' ? 0.68 : weather === 'mist' ? 0.84 : 1.08;
+    const weatherFogScale = weather === 'rain' ? 0.74 : weather === 'mist' ? 0.98 : 1.16;
     targetSunPos.set(...preset.sunPosition);
     targetSunCol.set(preset.sunColor);
     targetSkyCol.set(preset.hemiSky);
@@ -174,6 +233,13 @@ export function LightingSystem() {
     skyMaterial.uniforms.uHorizon.value.lerp(targetHorizonCol, lerpK);
     skyMaterial.uniforms.uSunDir.value.lerp(tmpDir, lerpK);
     skyMaterial.uniforms.uSunColor.value.lerp(targetSunCol, lerpK);
+    skyMaterial.uniforms.uTime.value += dt;
+    const nightTarget = lightingPreset === 'NIGHT' ? 0.95 : lightingPreset === 'RUINS' ? 0.55 : 0.0;
+    skyMaterial.uniforms.uNightMix.value = THREE.MathUtils.lerp(
+      skyMaterial.uniforms.uNightMix.value,
+      nightTarget,
+      lerpK
+    );
   });
 
   return (

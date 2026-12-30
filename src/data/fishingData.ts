@@ -90,10 +90,10 @@ function makeSpot(id: string, name: string, x: number, bankOffset: number, bonus
 
 // Verified dry riverbank positions along Ravenbrook's alpine river
 export const FISHING_SPOTS: FishingSpotDef[] = [
-  makeSpot('bridge_pool_east', 'East Bridge Pool', 4, 6.8, false),
-  makeSpot('ravenbrook_bend', 'Ravenbrook Bend', 4, -6.8, false),
-  makeSpot('west_meadow_bank', 'West Meadow Bank', -14, 6.8, false),
-  makeSpot('waterfall_plunge', 'Waterfall Plunge Pool', -24, 6.8, true),
+  makeSpot('bridge_pool_east', 'East Bridge Pool', 4, 7.6, false),
+  makeSpot('ravenbrook_bend', 'Ravenbrook Bend', 4, -7.6, false),
+  makeSpot('west_meadow_bank', 'West Meadow Bank', -14, 7.6, false),
+  makeSpot('waterfall_plunge', 'Waterfall Plunge Pool', -24, 7.6, true),
 ];
 
 export function rollCatch(method: 'rod' | 'net_trap' | 'net_scoop', bonusSpot = false): {

@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   WORLD_SIZE,
@@ -104,55 +105,80 @@ export function Terrain() {
   const rockTex = useMemo(() => getTiledTextureSet('rock', 1, 1), []);
   const cobbleTex = useMemo(() => getTiledTextureSet('mossy_cobble', 7.5, 7.5), []);
 
+  const timeRef = useRef({ value: 0 });
   const splatMaterial = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
       map: grassTex.map,
       normalMap: grassTex.normalMap,
-      normalScale: new THREE.Vector2(1.15, 1.15),
+      normalScale: new THREE.Vector2(0.75, 0.75),
       roughnessMap: grassTex.armMap,
       aoMap: grassTex.armMap,
-      aoMapIntensity: 0.65,
-      roughness: 0.96,
-      metalness: 0.02,
-      envMapIntensity: 0.42,
+      aoMapIntensity: 0.42,
+      roughness: 0.9,
+      metalness: 0.0,
+      envMapIntensity: 0.72,
     });
 
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uMudMap = { value: mudTex.map };
       shader.uniforms.uForestMap = { value: forestTex.map };
       shader.uniforms.uRockMap = { value: rockTex.map };
+      shader.uniforms.uTerrainTime = timeRef.current;
 
       shader.vertexShader =
         `attribute vec4 aSplat;
          varying vec4 vSplat;
-         varying vec3 vTerrainWorldPos;\n` +
+         varying vec3 vTerrainWorldPos;
+         varying vec3 vTerrainNormal;\n` +
         shader.vertexShader.replace(
           '#include <worldpos_vertex>',
           `#include <worldpos_vertex>
            vSplat = aSplat;
-           vTerrainWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+           vTerrainWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+           vTerrainNormal = normalize(mat3(modelMatrix) * objectNormal);`
         );
 
       shader.fragmentShader =
         `uniform sampler2D uMudMap;
          uniform sampler2D uForestMap;
          uniform sampler2D uRockMap;
+         uniform float uTerrainTime;
          varying vec4 vSplat;
-         varying vec3 vTerrainWorldPos;\n` +
+         varying vec3 vTerrainWorldPos;
+         varying vec3 vTerrainNormal;\n` +
         shader.fragmentShader.replace(
           '#include <map_fragment>',
           `vec2 tUvGrass = vTerrainWorldPos.xz * 0.14;
            vec2 tUvDetail = vTerrainWorldPos.xz * 0.24;
-           vec2 tUvMacro = vTerrainWorldPos.xz * 0.028;
+           vec2 tUvMacro = vTerrainWorldPos.xz * 0.025;
 
-           vec4 grassA = texture2D(map, tUvGrass);
-           vec4 grassB = texture2D(map, tUvMacro * 2.1 + vec2(0.37, 0.71));
-           vec3 grassCol = mix(grassA.rgb, grassB.rgb, 0.32) * vec3(0.76, 0.84, 0.60);
+           // Painterly lush emerald-to-chartreuse rolling meadows (true linear sRGB->linear values!)
+           float grassLumA = dot(texture2D(map, tUvGrass).rgb, vec3(0.3, 0.59, 0.11));
+           float grassLumB = dot(texture2D(map, tUvMacro * 2.0 + vec2(0.37, 0.71)).rgb, vec3(0.3, 0.59, 0.11));
+           float gTex = clamp(mix(grassLumA, grassLumB, 0.42) * 2.2, 0.0, 1.0);
+           float meadowPatch = 0.5 + 0.5 * sin(vTerrainWorldPos.x * 0.052 + cos(vTerrainWorldPos.z * 0.041) * 1.4);
+           vec3 meadowDeep = vec3(0.036, 0.195, 0.028);
+           vec3 meadowBright = vec3(0.185, 0.485, 0.042);
+           vec3 grassCol = mix(meadowDeep, meadowBright, clamp(meadowPatch * 0.65 + gTex * 0.45, 0.0, 1.0));
 
-           vec3 mudCol = texture2D(uMudMap, tUvDetail).rgb * vec3(0.78, 0.70, 0.59);
-           vec3 forestCol = texture2D(uForestMap, tUvDetail * 0.92).rgb * vec3(0.68, 0.74, 0.56);
-           vec3 rockCol = texture2D(uRockMap, vTerrainWorldPos.xz * 0.095 + vTerrainWorldPos.y * 0.06).rgb * vec3(0.76, 0.75, 0.71);
-           vec3 snowCol = vec3(0.76, 0.80, 0.85);
+           // Warm golden-ochre sunlit dirt road (linear)
+           float mudLum = clamp(dot(texture2D(uMudMap, tUvDetail).rgb, vec3(0.3, 0.59, 0.11)) * 2.4, 0.0, 1.0);
+           vec3 mudCol = mix(vec3(0.28, 0.17, 0.068), vec3(0.58, 0.39, 0.16), mudLum);
+
+           // Dappled emerald-jade Dark Forest moss floor (linear)
+           float forLum = clamp(dot(texture2D(uForestMap, tUvDetail * 0.92).rgb, vec3(0.3, 0.59, 0.11)) * 2.6, 0.0, 1.0);
+           vec3 forestCol = mix(vec3(0.02, 0.095, 0.026), vec3(0.078, 0.25, 0.048), forLum);
+
+           // Stylized banded limestone/granite cliffs with subtle horizontal strata (linear)
+           float strata = 0.80 + 0.20 * sin(vTerrainWorldPos.y * 1.65 + sin(vTerrainWorldPos.x * 0.14) * 1.8);
+           float rLum = clamp(dot(texture2D(uRockMap, vTerrainWorldPos.xz * 0.09 + vTerrainWorldPos.y * 0.07).rgb, vec3(0.3, 0.59, 0.11)) * 2.2, 0.0, 1.0);
+           vec3 rockCol = mix(vec3(0.13, 0.16, 0.18), vec3(0.42, 0.39, 0.32), rLum) * strata;
+           // Mossy emerald cap on upward-facing cliff ledges
+           float topMoss = smoothstep(0.68, 0.9, vTerrainNormal.y) * smoothstep(0.0, 0.4, 1.0 - vSplat.a);
+           rockCol = mix(rockCol, vec3(0.074, 0.26, 0.036), topMoss * 0.62);
+
+           // Crisp bright sunlit alpine snow caps (linear)
+           vec3 snowCol = vec3(0.84, 0.91, 0.97);
 
            vec3 finalCol = grassCol;
            finalCol = mix(finalCol, forestCol, clamp(vSplat.g, 0.0, 1.0));
@@ -160,14 +186,23 @@ export function Terrain() {
            finalCol = mix(finalCol, rockCol, clamp(vSplat.b, 0.0, 1.0));
            finalCol = mix(finalCol, snowCol, clamp(vSplat.a, 0.0, 1.0));
 
-           // Subtle macro breakup eliminates repeating tile patterns completely
-           float macro = 0.86 + 0.24 * sin(vTerrainWorldPos.x * 0.055) * cos(vTerrainWorldPos.z * 0.048);
-           diffuseColor.rgb *= finalCol * macro;`
+           // Sweeping painterly sunlit wind & cloud-shadow bands drifting across the valley!
+           float gustWave = sin(vTerrainWorldPos.x * 0.075 + vTerrainWorldPos.z * 0.055 - uTerrainTime * 0.95);
+           float cloudPatch = 0.86 + 0.18 * sin(vTerrainWorldPos.x * 0.022 - uTerrainTime * 0.14) * cos(vTerrainWorldPos.z * 0.019 + uTerrainTime * 0.11);
+           float windTint = smoothstep(0.32, 0.98, gustWave) * (1.0 - clamp(vSplat.r + vSplat.b + vSplat.a, 0.0, 1.0));
+           finalCol = mix(finalCol, finalCol * vec3(1.32, 1.36, 0.72), windTint * 0.52);
+
+           // Replace underlying dark PBR map multiply cleanly so meadows glow velvety & painterly
+           diffuseColor.rgb = finalCol * cloudPatch;`
         );
     };
-    mat.customProgramCacheKey = () => 'tlj-pbr-splat-terrain-v1';
+    mat.customProgramCacheKey = () => 'tlj-painterly-splat-terrain-v2';
     return mat;
   }, [grassTex, mudTex, forestTex, rockTex]);
+
+  useFrame((_, rawDelta) => {
+    timeRef.current.value += Math.min(rawDelta, 0.05);
+  });
 
   useEffect(() => {
     return () => {
@@ -190,7 +225,7 @@ export function Terrain() {
           roughnessMap={cobbleTex.armMap}
           roughness={0.92}
           metalness={0.04}
-          color="#a8a092"
+          color="#d8ccb4"
           transparent
           opacity={0.9}
           depthWrite={false}

@@ -32,7 +32,7 @@ export function FishingHUD() {
   if (!isBusy && !nearFishSpotId) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 sm:bottom-16 z-30 flex flex-col items-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-24 sm:bottom-[6.75rem] z-30 flex flex-col items-center px-4">
       <div className="pointer-events-auto glass-panel rounded-sm px-4 py-2.5 border-[#d6b16a]/55 flex flex-col items-center gap-2 max-w-sm w-full animate-fade-up">
         {!isBusy ? (
           <div className="flex items-center justify-between gap-2 w-full">

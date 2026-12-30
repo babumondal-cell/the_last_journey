@@ -75,7 +75,7 @@ export function MountainRoadAndBridge() {
       <group position={[LANDMARKS.signpost.x, spY, LANDMARKS.signpost.z]} rotation={[0, 0.35, 0]}>
         <mesh position={[0, 1.45, 0]} castShadow>
           <boxGeometry args={[0.2, 2.9, 0.2]} />
-          <meshStandardMaterial color="#4a3826" roughness={0.94} />
+          <meshStandardMaterial color="#785b3d" roughness={0.9} />
         </mesh>
         <mesh position={[0.45, 2.38, 0]} rotation={[0, 0.12, 0]} castShadow>
           <boxGeometry args={[1.65, 0.56, 0.08]} />
@@ -83,7 +83,7 @@ export function MountainRoadAndBridge() {
         </mesh>
         <mesh position={[-0.4, 1.92, 0.04]} rotation={[0, -0.35, -0.05]} castShadow>
           <boxGeometry args={[1.25, 0.3, 0.07]} />
-          <meshStandardMaterial color="#59422b" roughness={0.94} />
+          <meshStandardMaterial color="#876644" roughness={0.9} />
         </mesh>
       </group>
 
@@ -113,7 +113,7 @@ export function MountainRoadAndBridge() {
                   normalMap={cobbleTex.normalMap}
                   roughnessMap={cobbleTex.armMap}
                   roughness={0.9}
-                  color="#9d998b"
+                  color="#cfc7b4"
                 />
               </mesh>
               {/* Left & right stone parapets with carved caps */}
@@ -126,12 +126,12 @@ export function MountainRoadAndBridge() {
                       normalMap={stoneTex.normalMap}
                       roughnessMap={stoneTex.armMap}
                       roughness={0.95}
-                      color="#7f8072"
+                      color="#b8b6a2"
                     />
                   </mesh>
                   <mesh position={[0, 0.56, 0]} castShadow>
                     <boxGeometry args={[0.62, 0.16, segLen + 0.05]} />
-                    <meshStandardMaterial color="#8f8d7e" roughness={0.9} />
+                    <meshStandardMaterial color="#d8d1be" roughness={0.86} />
                   </mesh>
                 </group>
               ))}
@@ -144,7 +144,7 @@ export function MountainRoadAndBridge() {
                     normalMap={stoneTex.normalMap}
                     roughnessMap={stoneTex.armMap}
                     roughness={0.95}
-                    color="#727467"
+                    color="#aba995"
                   />
                 </mesh>
               )}
@@ -160,7 +160,7 @@ export function MountainRoadAndBridge() {
               map={stoneTex.map}
               normalMap={stoneTex.normalMap}
               roughness={0.95}
-              color="#7a7c6e"
+              color="#a6ad98"
             />
           </mesh>
         ))}
@@ -175,7 +175,7 @@ export function MountainRoadAndBridge() {
                 normalMap={stoneTex.normalMap}
                 roughnessMap={stoneTex.armMap}
                 roughness={0.95}
-                color="#6a6e60"
+                color="#96a38a"
               />
             </mesh>
             {/* Glowing wrought-iron lanterns flanking both bridge ends */}

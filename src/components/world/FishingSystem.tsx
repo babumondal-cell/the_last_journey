@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { FISHING_SPOTS, FISH_SPECIES, rollCatch, type FishingSpotDef } from '../../data/fishingData';
-import { WATER_LEVEL, getRiverCenterZ } from '../../data/worldLayout';
+import { WATER_LEVEL, getRiverCenterZ, getTerrainHeight } from '../../data/worldLayout';
 import { useGameStore } from '../../store/useGameStore';
 import { audioManager } from '../../systems/AudioManager';
 import { getTiledTextureSet } from '../../systems/TextureLibrary';
@@ -706,7 +706,10 @@ export function FishingSystem() {
 
     removeCollidersByPrefix('fish_');
     FISHING_SPOTS.forEach((sp) => {
-      registerCircleCollider(`fish_post_${sp.id}`, sp.x + 1.1, sp.z, 0.34, sp.y - 1, sp.y + 3, null, 'prop');
+      const postX = sp.x + 1.1;
+      const postZ = sp.z;
+      const postY = getTerrainHeight(postX, postZ);
+      registerCircleCollider(`fish_post_${sp.id}`, postX, postZ, 0.34, postY - 1, postY + 3, null, 'prop');
       const netHere = activeNets.find((n) => n.spotId === sp.id);
       const ready = Boolean(netHere && Date.now() >= netHere.readyAt);
       const label =
@@ -724,7 +727,7 @@ export function FishingSystem() {
         x: sp.x,
         y: sp.y,
         z: sp.z,
-        radius: 3.8,
+        radius: 4.2,
         outdoorOnly: true,
         onInteract: () => {
           if (fishingGear === 'net' || ready) beginNetAction(sp);
@@ -939,40 +942,49 @@ export function FishingSystem() {
       {FISHING_SPOTS.map((sp) => {
         const net = activeNets.find((n) => n.spotId === sp.id);
         const ready = Boolean(net && Date.now() >= net.readyAt);
+        const rz = getRiverCenterZ(sp.x);
+        const inlandSign = sp.z > rz ? 1 : -1;
+        const postX = sp.x + 1.1;
+        const postZ = sp.z;
+        const postY = getTerrainHeight(postX, postZ);
+        const basketX = postX + 0.48;
+        const basketZ = postZ + inlandSign * 0.38;
+        const basketY = getTerrainHeight(basketX, basketZ) - 0.035;
         return (
           <group key={sp.id}>
-            {/* Rounded weathered oak mooring post, coiled hemp rope & woven wicker catch basket */}
-            <group position={[sp.x + 1.1, sp.y, sp.z]}>
-              <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
-                <cylinderGeometry args={[0.1, 0.125, 1.35, 14]} />
+            {/* Rounded weathered oak mooring post seated deeply into the dry bank */}
+            <group position={[postX, postY, postZ]}>
+              <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
+                <cylinderGeometry args={[0.1, 0.128, 1.55, 14]} />
                 <meshStandardMaterial map={oakTex.map} roughness={0.94} color="#58432d" />
               </mesh>
-              <mesh position={[0, 1.22, 0]} scale={[1, 0.5, 1]}>
+              <mesh position={[0, 1.19, 0]} scale={[1, 0.5, 1]}>
                 <sphereGeometry args={[0.1, 12, 8]} />
                 <meshStandardMaterial map={oakTex.map} roughness={0.94} color="#58432d" />
               </mesh>
               {/* Multi-turn coiled hemp mooring rope */}
-              {[0.78, 0.85, 0.92].map((ry, ri) => (
+              {[0.74, 0.81, 0.88].map((ry, ri) => (
                 <mesh key={ri} position={[0, ry, 0]} rotation={[Math.PI / 2, 0, 0]}>
                   <torusGeometry args={[0.128, 0.022, 8, 18]} />
                   <meshStandardMaterial color="#a8946c" roughness={0.95} />
                 </mesh>
               ))}
-              {/* Hollow textured woven wicker catch basket with smooth rim */}
-              <group position={[0.42, 0.0, -0.25]}>
-                <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
-                  <cylinderGeometry args={[0.25, 0.18, 0.44, 18, 1, true]} />
-                  <meshStandardMaterial map={wickerTex} roughness={0.94} side={THREE.DoubleSide} />
-                </mesh>
-                <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                  <circleGeometry args={[0.175, 16]} />
-                  <meshStandardMaterial color="#3c2d1b" roughness={0.98} />
-                </mesh>
-                <mesh position={[0, 0.44, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                  <torusGeometry args={[0.245, 0.026, 8, 20]} />
-                  <meshStandardMaterial color="#7d6038" roughness={0.92} />
-                </mesh>
-              </group>
+            </group>
+
+            {/* Hollow textured woven wicker catch basket seated on exact inland terrain height */}
+            <group position={[basketX, basketY, basketZ]}>
+              <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
+                <cylinderGeometry args={[0.25, 0.18, 0.44, 18, 1, true]} />
+                <meshStandardMaterial map={wickerTex} roughness={0.94} side={THREE.DoubleSide} />
+              </mesh>
+              <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <circleGeometry args={[0.175, 16]} />
+                <meshStandardMaterial color="#3c2d1b" roughness={0.98} />
+              </mesh>
+              <mesh position={[0, 0.44, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.245, 0.026, 8, 20]} />
+                <meshStandardMaterial color="#7d6038" roughness={0.92} />
+              </mesh>
             </group>
 
             <SwimmingFishSchool
@@ -985,9 +997,9 @@ export function FishingSystem() {
               <DeployedTrapNet
                 x={net.x}
                 z={net.z}
-                postX={sp.x + 1.1}
-                postY={sp.y}
-                postZ={sp.z}
+                postX={postX}
+                postY={postY}
+                postZ={postZ}
                 ready={ready}
                 fishAssets={fishAssets}
               />

@@ -104,7 +104,7 @@ export function GameWorld() {
           });
         }}
       >
-        <color attach="background" args={['#b9ad95']} />
+        <color attach="background" args={['#a9dcf5']} />
         <SceneContent />
       </Canvas>
 

@@ -116,7 +116,9 @@ interface GameState {
   isTouchDevice: boolean;
   touchControlsMode: 'auto' | 'on' | 'off';
   touchSensitivity: number;
+  touchSensitivityY: number;
   mouseSensitivity: number;
+  mouseSensitivityY: number;
   renderScale: number;
   exposure: number;
   cameraDistance: number;
@@ -188,7 +190,9 @@ interface GameState {
   setAdaptiveQuality: (enabled: boolean) => void;
   setTouchControlsMode: (mode: 'auto' | 'on' | 'off') => void;
   setTouchSensitivity: (val: number) => void;
+  setTouchSensitivityY: (val: number) => void;
   setMouseSensitivity: (val: number) => void;
+  setMouseSensitivityY: (val: number) => void;
   setRenderScale: (scale: number) => void;
   setExposure: (exposure: number) => void;
   setCameraDistance: (dist: number) => void;
@@ -295,7 +299,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   isTouchDevice: DEVICE_CAPS.isTouchDevice,
   touchControlsMode: 'auto',
   touchSensitivity: 1.0,
+  touchSensitivityY: 1.0,
   mouseSensitivity: 1.0,
+  mouseSensitivityY: 1.0,
   renderScale: QUALITY_PROFILES[DEVICE_CAPS.recommendedQuality].defaultRenderScale,
   exposure: 1.02,
   cameraDistance: 5.4,
@@ -407,8 +413,12 @@ export const useGameStore = create<GameState>((set, get) => ({
   setTouchControlsMode: (touchControlsMode) => set({ touchControlsMode }),
   setTouchSensitivity: (touchSensitivity) =>
     set({ touchSensitivity: Math.max(0.4, Math.min(2.2, touchSensitivity)) }),
+  setTouchSensitivityY: (touchSensitivityY) =>
+    set({ touchSensitivityY: Math.max(0.4, Math.min(2.2, touchSensitivityY)) }),
   setMouseSensitivity: (mouseSensitivity) =>
     set({ mouseSensitivity: Math.max(0.4, Math.min(2.2, mouseSensitivity)) }),
+  setMouseSensitivityY: (mouseSensitivityY) =>
+    set({ mouseSensitivityY: Math.max(0.4, Math.min(2.2, mouseSensitivityY)) }),
   setRenderScale: (renderScale) => set({ renderScale: Math.max(0.6, Math.min(1.5, renderScale)) }),
   setExposure: (exposure) => set({ exposure: Math.max(0.6, Math.min(1.6, exposure)) }),
   setCameraDistance: (cameraDistance) =>

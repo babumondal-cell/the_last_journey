@@ -15,6 +15,8 @@ import { AnimalEntity } from './AnimalEntity';
 export const wildlifeActions = {
   meleeAttack: () => {},
   bowShot: () => {},
+  attackActive: () => {},
+  selectWeapon: (_w: 'spear' | 'bow') => {},
 };
 
 const MAX_ARROW_POOL = 8;
@@ -128,6 +130,13 @@ export function WildlifeWorld() {
 
     wildlifeActions.meleeAttack = doMelee;
     wildlifeActions.bowShot = doBow;
+    wildlifeActions.attackActive = () => {
+      if (wildlifeRegistry.activeWeapon === 'bow') doBow();
+      else doMelee();
+    };
+    wildlifeActions.selectWeapon = (w) => {
+      wildlifeRegistry.activeWeapon = w;
+    };
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'KeyQ') doMelee();
@@ -140,6 +149,8 @@ export function WildlifeWorld() {
       window.removeEventListener('keydown', onKeyDown);
       wildlifeActions.meleeAttack = () => {};
       wildlifeActions.bowShot = () => {};
+      wildlifeActions.attackActive = () => {};
+      wildlifeActions.selectWeapon = () => {};
       for (const id of regSet) interactableRegistry.delete(id);
       regSet.clear();
     };

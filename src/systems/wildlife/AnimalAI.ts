@@ -311,14 +311,34 @@ export function stepAnimalAI(
     else animal.state = 'idle';
   }
 
-  animal.speed += (wantSpeed - animal.speed) * (1 - Math.exp(-dt * 8));
+  animal.speed += (wantSpeed - animal.speed) * (1 - Math.exp(-dt * (wantSpeed < animal.speed ? 6.5 : 4.8)));
   if (animal.speed > 0.12) {
     const navigation = getAnimalNavigation(animal, dt);
-    animal.speed = Math.min(animal.speed, wantSpeed * navigation.speedScale + 0.08);
-    animal.yaw = turnToward(animal.yaw, navigation.yaw, animal.state === 'chasing' || animal.state === 'fleeing' ? 5.8 : 3.8, dt);
+    if (navigation.giveUpGoal && !animal.targetPlayer && !animal.targetAnimalId) {
+      pickRoamGoal(animal, def.territoryRadius);
+    }
+    const targetSpeed = wantSpeed * navigation.speedScale;
+    animal.speed = Math.min(animal.speed, Math.max(0.08, targetSpeed + 0.15));
+    animal.yaw = turnToward(animal.yaw, navigation.yaw, navigation.turnRate, dt);
 
     let nx = animal.x + Math.sin(animal.yaw) * animal.speed * dt;
     let nz = animal.z + Math.cos(animal.yaw) * animal.speed * dt;
+
+    // Gentle inter-animal separation so packs & herds glide smoothly around each other
+    for (const other of wildlifeRegistry.animals) {
+      if (other.id === animal.id || other.state === 'dead') continue;
+      if (animal.targetAnimalId && other.id === animal.targetAnimalId) continue;
+      const sx = nx - other.x;
+      const sz = nz - other.z;
+      const minSep = def.colliderRadius + ANIMAL_DEFINITIONS[other.speciesId].colliderRadius + 0.18;
+      const sdSq = sx * sx + sz * sz;
+      if (sdSq > 0.0001 && sdSq < minSep * minSep) {
+        const sd = Math.sqrt(sdSq);
+        const push = (minSep - sd) * 0.32;
+        nx += (sx / sd) * push;
+        nz += (sz / sd) * push;
+      }
+    }
 
     // Keep wildlife inside valley bounds, off deep riverbeds & sheer cliffs
     const rad = Math.hypot(nx, nz);

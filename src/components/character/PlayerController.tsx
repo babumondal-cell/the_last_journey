@@ -26,6 +26,8 @@ import {
 import { consumeMobileCameraDelta, mobileInput } from '../../utils/mobileInput';
 import { fishingRuntime, interactableRegistry, playerRuntime, type PlayerAnimState } from '../../utils/playerState';
 import { wildlifeRegistry } from '../../systems/wildlife/AnimalRegistry';
+import { raycastAimTarget } from '../../systems/wildlife/AnimalCombat';
+import { wildlifeActions } from '../wildlife/WildlifeWorld';
 import { EliasTraveler } from './HumanoidRig';
 
 const GRAVITY = -22;
@@ -96,6 +98,13 @@ export function PlayerController() {
 
   const keysRef = useRef<Record<string, boolean>>({});
   const draggingRef = useRef(false);
+  const pointerTravelRef = useRef(0);
+  const aimToggledRef = useRef(false);
+  const rightAimHeldRef = useRef(false);
+  const curDistRef = useRef(6.2);
+  const curShoulderRef = useRef(0.48);
+  const curPivotYRef = useRef(1.48);
+  const touchDeltaBufRef = useRef({ x: 0, y: 0 });
   const lastMouseRef = useRef({ x: 0, y: 0 });
   const lookTargetRef = useRef(new THREE.Vector3());
   const desiredCamRef = useRef(new THREE.Vector3());
@@ -323,6 +332,9 @@ export function PlayerController() {
         else if (s.showMap) s.toggleMap(false);
         else s.toggleSettings();
       }
+      if (code === 'KeyV' && !s.activeDialogueId && !s.activeDocumentId && !s.showSettings && !s.showMap && !s.showInventory) {
+        aimToggledRef.current = !aimToggledRef.current;
+      }
       if (code === 'KeyC') {
         if (s.introCutsceneActive) {
           s.setIntroCutsceneActive(false);
@@ -340,33 +352,80 @@ export function PlayerController() {
     };
 
     const dom = gl.domElement;
+    const onPointerLockChange = () => {
+      playerRuntime.pointerLocked = document.pointerLockElement === dom;
+      if (!playerRuntime.pointerLocked && !rightAimHeldRef.current) {
+        draggingRef.current = false;
+      }
+    };
     const onPointerDown = (e: PointerEvent) => {
       audioManager.unlock();
-      if (useGameStore.getState().phase !== 'playing' || useLoadingStore.getState().visible) return;
+      const s = useGameStore.getState();
+      if (s.phase !== 'playing' || useLoadingStore.getState().visible) return;
+      if (s.activeDocumentId || s.activeDialogueId || s.showSettings || s.showMap || s.showInventory || s.showGallery || s.harvestModal || s.playerDead) return;
       if (e.button === 2) {
         e.preventDefault();
-        if (document.pointerLockElement !== dom) void dom.requestPointerLock();
+        rightAimHeldRef.current = true;
+        if (document.pointerLockElement !== dom) {
+          try {
+            const p = dom.requestPointerLock?.() as unknown as Promise<void> | undefined;
+            p?.catch?.(() => {});
+          } catch {
+            // Pointer lock optional if unsupported or blocked by sandbox
+          }
+        }
         return;
       }
       if (e.button !== 0) return;
+      if (document.pointerLockElement === dom) {
+        // Pointer-locked PC combat: left-click immediately attacks/shoots active weapon!
+        wildlifeActions.attackActive();
+        return;
+      }
       draggingRef.current = true;
+      pointerTravelRef.current = 0;
       lastMouseRef.current = { x: e.clientX, y: e.clientY };
     };
-    const onPointerUp = () => {
-      draggingRef.current = false;
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.button === 2) {
+        rightAimHeldRef.current = false;
+        return;
+      }
+      if (e.button === 0 && draggingRef.current) {
+        draggingRef.current = false;
+        const s = useGameStore.getState();
+        // Clean quick left-click (< 6px drag) fires active weapon when unlocked!
+        if (
+          pointerTravelRef.current < 6 &&
+          s.phase === 'playing' &&
+          !s.activeDocumentId &&
+          !s.activeDialogueId &&
+          !s.showSettings &&
+          !s.showMap &&
+          !s.showInventory &&
+          !s.showGallery &&
+          !s.harvestModal &&
+          !s.playerDead
+        ) {
+          wildlifeActions.attackActive();
+        }
+      }
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (useGameStore.getState().phase !== 'playing' || useLoadingStore.getState().visible) return;
-      const sensitivity = useGameStore.getState().mouseSensitivity;
+      const s = useGameStore.getState();
+      if (s.phase !== 'playing' || useLoadingStore.getState().visible) return;
+      const sensH = s.mouseSensitivity;
+      const sensV = s.mouseSensitivity * s.mouseSensitivityY;
       if (document.pointerLockElement === dom) {
-        playerRuntime.camYaw -= e.movementX * 0.004 * sensitivity;
-        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + e.movementY * 0.0032 * sensitivity, -0.2, 0.98);
+        playerRuntime.camYaw -= e.movementX * 0.0038 * sensH;
+        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + e.movementY * 0.003 * sensV, -0.26, 1.02);
       } else if (draggingRef.current) {
         const dx = e.clientX - lastMouseRef.current.x;
         const dy = e.clientY - lastMouseRef.current.y;
+        pointerTravelRef.current += Math.hypot(dx, dy);
         lastMouseRef.current = { x: e.clientX, y: e.clientY };
-        playerRuntime.camYaw -= dx * 0.0052 * sensitivity;
-        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + dy * 0.004 * sensitivity, -0.2, 0.98);
+        playerRuntime.camYaw -= dx * 0.005 * sensH;
+        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + dy * 0.0038 * sensV, -0.26, 1.02);
       }
     };
     const onContextMenu = (e: MouseEvent) => e.preventDefault();
@@ -374,6 +433,7 @@ export function PlayerController() {
       setCameraDistance(useGameStore.getState().cameraDistance + Math.sign(e.deltaY) * 0.45);
     };
 
+    document.addEventListener('pointerlockchange', onPointerLockChange);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -383,6 +443,7 @@ export function PlayerController() {
     dom.addEventListener('wheel', onWheel, { passive: true });
     dom.addEventListener('contextmenu', onContextMenu);
     return () => {
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -432,12 +493,25 @@ export function PlayerController() {
       fpsAccumRef.current.time = 0;
     }
 
-    // Apply multi-touch right-side camera drag smoothly alongside mouse orbit
+    // Release pointer lock automatically if menus open or player dies
+    if (uiBlocked && document.pointerLockElement === gl.domElement) {
+      document.exitPointerLock?.();
+    }
+
+    // Apply multi-touch right-side camera drag with smooth velocity damping (portrait & landscape!)
     if (phase === 'playing' && !uiBlocked) {
       const { dx, dy } = consumeMobileCameraDelta();
-      if (dx !== 0 || dy !== 0) {
-        playerRuntime.camYaw -= dx * 0.006;
-        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + dy * 0.0046, -0.2, 0.98);
+      const tb = touchDeltaBufRef.current;
+      tb.x += dx;
+      tb.y += dy;
+      const damp = 1 - Math.exp(-dt * 18);
+      const stepX = tb.x * damp;
+      const stepY = tb.y * damp;
+      tb.x -= stepX;
+      tb.y -= stepY;
+      if (Math.abs(stepX) > 0.001 || Math.abs(stepY) > 0.001) {
+        playerRuntime.camYaw -= stepX * 0.0058;
+        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + stepY * 0.0044, -0.26, 1.02);
       }
     }
 
@@ -702,25 +776,42 @@ export function PlayerController() {
       groupRef.current.rotation.y = playerRuntime.yaw;
     }
 
-    // Smooth shoulder third-person camera with terrain AND solid building/rock collision sweep!
+    // Smooth shoulder third-person camera with Aim Zoom, terrain AND solid building/rock collision sweep!
     if (!introCutsceneActive) {
-      const dist = playerRuntime.inInterior
+      const isAimingNow =
+        !uiBlocked &&
+        !playerRuntime.inInterior &&
+        !fishingRuntime.active &&
+        (rightAimHeldRef.current || aimToggledRef.current || mobileInput.aimToggled || (playerRuntime.pointerLocked && wildlifeRegistry.activeWeapon === 'bow'));
+      playerRuntime.isAiming = isAimingNow;
+
+      const baseDist = playerRuntime.inInterior
         ? Math.min(useGameStore.getState().cameraDistance, 4.8)
         : useGameStore.getState().cameraDistance;
+      const targetDist = isAimingNow ? Math.max(2.9, baseDist * 0.6) : baseDist;
+      const targetShoulder = isAimingNow ? 0.78 : playerRuntime.inInterior ? 0.32 : 0.48;
+      const targetPivotY = playerRuntime.y + (playerRuntime.isCrouching ? (isAimingNow ? 1.14 : 1.04) : isAimingNow ? 1.6 : 1.48);
+
+      const camK = 1 - Math.exp(-dt * 11);
+      curDistRef.current = THREE.MathUtils.lerp(curDistRef.current, targetDist, camK);
+      curShoulderRef.current = THREE.MathUtils.lerp(curShoulderRef.current, targetShoulder, camK);
+      curPivotYRef.current = THREE.MathUtils.lerp(curPivotYRef.current, targetPivotY, camK);
+
+      const dist = curDistRef.current;
+      const shoulder = curShoulderRef.current;
       const pitch = playerRuntime.camPitch;
       const horiz = Math.cos(pitch) * dist;
-      const vert = Math.sin(pitch) * dist + 1.82;
-      const shoulder = playerRuntime.inInterior ? 0.32 : 0.48;
+      const vert = Math.sin(pitch) * dist + (isAimingNow ? 1.72 : 1.82);
 
-      const pivotX = playerRuntime.x + rightRef.current.x * (shoulder * 0.45);
-      const pivotY = playerRuntime.y + (playerRuntime.isCrouching ? 1.04 : 1.48);
-      const pivotZ = playerRuntime.z + rightRef.current.z * (shoulder * 0.45);
+      const pivotX = playerRuntime.x + rightRef.current.x * (shoulder * (isAimingNow ? 0.85 : 0.45));
+      const pivotY = curPivotYRef.current;
+      const pivotZ = playerRuntime.z + rightRef.current.z * (shoulder * (isAimingNow ? 0.85 : 0.45));
 
       let camX = playerRuntime.x - Math.sin(playerRuntime.camYaw) * horiz + rightRef.current.x * shoulder;
       let camZ = playerRuntime.z - Math.cos(playerRuntime.camYaw) * horiz + rightRef.current.z * shoulder;
       let camY = playerRuntime.y + vert;
 
-      // Prevent camera entering walls, buildings, rocks!
+      // Prevent camera entering walls, buildings, trees, rocks!
       const pulled = resolveCameraCollision(pivotX, pivotY, pivotZ, camX, camY, camZ, playerRuntime.inInterior);
       camX = pulled.x;
       camY = pulled.y;
@@ -743,9 +834,26 @@ export function PlayerController() {
       playerRuntime.aimDirX = aimDirRef.current.x;
       playerRuntime.aimDirY = aimDirRef.current.y;
       playerRuntime.aimDirZ = aimDirRef.current.z;
-      playerRuntime.aimPointX = camera.position.x + aimDirRef.current.x * 30;
-      playerRuntime.aimPointY = camera.position.y + aimDirRef.current.y * 30;
-      playerRuntime.aimPointZ = camera.position.z + aimDirRef.current.z * 30;
+
+      // True center-reticle raycast against animals, solid obstacles, and terrain (zero allocations!)
+      const aimHit = raycastAimTarget(
+        camera.position.x,
+        camera.position.y,
+        camera.position.z,
+        aimDirRef.current.x,
+        aimDirRef.current.y,
+        aimDirRef.current.z,
+        52
+      );
+      playerRuntime.aimPointX = aimHit.x;
+      playerRuntime.aimPointY = aimHit.y;
+      playerRuntime.aimPointZ = aimHit.z;
+      playerRuntime.aimTargetAnimalId = aimHit.animalId;
+      playerRuntime.aimTargetAnimalName = aimHit.animalName;
+      playerRuntime.aimTargetDist = aimHit.distance;
+      if (isAimingNow && aimHit.animalId) {
+        wildlifeRegistry.selectedTargetId = aimHit.animalId;
+      }
     }
 
     // Periodic low-frequency state sync (~10 Hz)

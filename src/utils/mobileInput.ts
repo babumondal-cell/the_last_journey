@@ -8,6 +8,7 @@ export const mobileInput = {
   runLatched: false,
   crouchLatched: false,
   jumpPressed: false,
+  aimToggled: false,
   surfaceHeld: false, // Space / Swim Up / Climb Out
   diveHeld: false, // Ctrl / Dive
   camDeltaX: 0,

@@ -20,6 +20,8 @@ export function SettingsModal() {
   const setTouchControlsMode = useGameStore((s) => s.setTouchControlsMode);
   const touchSensitivity = useGameStore((s) => s.touchSensitivity);
   const setTouchSensitivity = useGameStore((s) => s.setTouchSensitivity);
+  const touchSensitivityY = useGameStore((s) => s.touchSensitivityY);
+  const setTouchSensitivityY = useGameStore((s) => s.setTouchSensitivityY);
   const saveGame = useGameStore((s) => s.saveGame);
   const loadGame = useGameStore((s) => s.loadGame);
   const renderScale = useGameStore((s) => s.renderScale);
@@ -40,6 +42,8 @@ export function SettingsModal() {
   const setCameraDistance = useGameStore((s) => s.setCameraDistance);
   const mouseSensitivity = useGameStore((s) => s.mouseSensitivity);
   const setMouseSensitivity = useGameStore((s) => s.setMouseSensitivity);
+  const mouseSensitivityY = useGameStore((s) => s.mouseSensitivityY);
+  const setMouseSensitivityY = useGameStore((s) => s.setMouseSensitivityY);
   const musicVolume = useGameStore((s) => s.musicVolume);
   const ambienceVolume = useGameStore((s) => s.ambienceVolume);
   const sfxVolume = useGameStore((s) => s.sfxVolume);
@@ -127,20 +131,37 @@ export function SettingsModal() {
                 ))}
               </div>
             </div>
-            <div>
-              <div className="flex justify-between mb-1.5 text-[#cbbda4]">
-                <span>Touch Camera Sensitivity</span>
-                <span>{touchSensitivity.toFixed(1)}×</span>
+            <div className="space-y-3">
+              <div>
+                <div className="flex justify-between mb-1 text-[#cbbda4]">
+                  <span>Touch Aim Horizontal</span>
+                  <span>{touchSensitivity.toFixed(1)}×</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={2.0}
+                  step={0.1}
+                  value={touchSensitivity}
+                  onChange={(e) => setTouchSensitivity(parseFloat(e.target.value))}
+                  className="medieval-slider"
+                />
               </div>
-              <input
-                type="range"
-                min={0.5}
-                max={2.0}
-                step={0.1}
-                value={touchSensitivity}
-                onChange={(e) => setTouchSensitivity(parseFloat(e.target.value))}
-                className="medieval-slider mt-2"
-              />
+              <div>
+                <div className="flex justify-between mb-1 text-[#cbbda4]">
+                  <span>Touch Aim Vertical</span>
+                  <span>{touchSensitivityY.toFixed(1)}×</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.4}
+                  max={2.0}
+                  step={0.1}
+                  value={touchSensitivityY}
+                  onChange={(e) => setTouchSensitivityY(parseFloat(e.target.value))}
+                  className="medieval-slider"
+                />
+              </div>
             </div>
           </div>
 
@@ -285,7 +306,7 @@ export function SettingsModal() {
             </div>
             <div>
               <div className="flex justify-between mb-1.5 text-[#cbbda4]">
-                <span>Mouse Aim Sensitivity</span>
+                <span>Mouse Aim Horizontal</span>
                 <span>{mouseSensitivity.toFixed(1)}×</span>
               </div>
               <input
@@ -295,6 +316,21 @@ export function SettingsModal() {
                 step={0.1}
                 value={mouseSensitivity}
                 onChange={(e) => setMouseSensitivity(parseFloat(e.target.value))}
+                className="medieval-slider"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between mb-1.5 text-[#cbbda4]">
+                <span>Mouse Aim Vertical</span>
+                <span>{mouseSensitivityY.toFixed(1)}×</span>
+              </div>
+              <input
+                type="range"
+                min={0.4}
+                max={2.2}
+                step={0.1}
+                value={mouseSensitivityY}
+                onChange={(e) => setMouseSensitivityY(parseFloat(e.target.value))}
                 className="medieval-slider"
               />
             </div>

@@ -121,6 +121,7 @@ function TouchCameraZone() {
   const pointerIdRef = useRef<number | null>(null);
   const lastRef = useRef({ x: 0, y: 0 });
   const touchSensitivity = useGameStore((s) => s.touchSensitivity);
+  const touchSensitivityY = useGameStore((s) => s.touchSensitivityY);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (pointerIdRef.current !== null) return;
@@ -135,7 +136,7 @@ function TouchCameraZone() {
     const dy = e.clientY - lastRef.current.y;
     lastRef.current = { x: e.clientX, y: e.clientY };
     mobileInput.camDeltaX += dx * touchSensitivity;
-    mobileInput.camDeltaY += dy * touchSensitivity;
+    mobileInput.camDeltaY += dy * touchSensitivity * touchSensitivityY;
   };
 
   const onRelease = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -149,8 +150,8 @@ function TouchCameraZone() {
       onPointerMove={onPointerMove}
       onPointerUp={onRelease}
       onPointerCancel={onRelease}
-      className="touch-none-strict pointer-events-auto fixed top-16 bottom-0 left-[38%] right-0 z-10"
-      aria-label="Touch camera orbit area"
+      className="touch-none-strict pointer-events-auto fixed top-16 bottom-0 left-[32%] sm:left-[38%] right-0 z-10"
+      aria-label="Touch camera aim area"
     />
   );
 }
@@ -210,6 +211,7 @@ export function MobileControls() {
 
   const [runLatched, setRunLatched] = useState(false);
   const [crouchLatched, setCrouchLatched] = useState(false);
+  const [aimLatched, setAimLatched] = useState(false);
 
   const shouldShow =
     phase === 'playing' &&
@@ -275,9 +277,28 @@ export function MobileControls() {
             </button>
           )}
 
-          {/* Mobile Hunting Weapons (Spear & Bow) on dry/shallow outdoor land when not fishing */}
+          {/* Mobile Hunting Weapons (Aim toggle + Spear & Bow) on dry/shallow outdoor land when not fishing */}
           {!inDeepWater && !isFishingBusy && !nearFishSpotId && isOutdoor && (
             <div className="flex items-center gap-2">
+              <button
+                data-active={aimLatched}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  const next = !aimLatched;
+                  setAimLatched(next);
+                  mobileInput.aimToggled = next;
+                  if (next) wildlifeActions.selectWeapon('bow');
+                }}
+                className={`mobile-btn touch-none-strict flex items-center gap-1.5 px-3 py-2 rounded-full ${
+                  aimLatched
+                    ? 'border-[#ffe08a]/90 bg-[#d6b16a]/34 shadow-[0_0_16px_rgba(255,220,120,0.35)]'
+                    : 'border-[#d6b16a]/60 bg-[#231910]/68'
+                }`}
+                aria-label="Toggle bow aim reticle"
+              >
+                <Crosshair className={`w-3.5 h-3.5 ${aimLatched ? 'text-[#fff1c2]' : 'text-[#e6c57a]'}`} />
+                <span className="font-display text-[10px] tracking-[0.14em] uppercase">{aimLatched ? 'Aiming' : 'Aim'}</span>
+              </button>
               <button
                 onPointerDown={(e) => {
                   e.stopPropagation();
@@ -298,7 +319,7 @@ export function MobileControls() {
                 aria-label="Fire bow arrow"
               >
                 <Crosshair className="w-3.5 h-3.5 text-[#f0cf80]" />
-                <span className="font-display text-[10px] tracking-[0.14em] uppercase">Bow</span>
+                <span className="font-display text-[10px] tracking-[0.14em] uppercase">Shoot</span>
               </button>
             </div>
           )}

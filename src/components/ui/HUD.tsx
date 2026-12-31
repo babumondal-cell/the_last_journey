@@ -342,6 +342,8 @@ export function HUD() {
             <span>Space Jump/Surface</span>
             <span>Ctrl Dive</span>
             <span>E Interact/Harvest</span>
+            <span>Click Attack/Shoot</span>
+            <span>RMB/V Aim</span>
             <span>Q Spear</span>
             <span>R Bow</span>
             <span>F Fish</span>

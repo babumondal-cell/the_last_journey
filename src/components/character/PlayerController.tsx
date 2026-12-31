@@ -102,6 +102,7 @@ export function PlayerController() {
   const forwardRef = useRef(new THREE.Vector3());
   const rightRef = useRef(new THREE.Vector3());
   const moveDirRef = useRef(new THREE.Vector3());
+  const aimDirRef = useRef(new THREE.Vector3());
   const fpsAccumRef = useRef({ frames: 0, time: 0, lowStreak: 0, cooldown: 0 });
   const audioTimerRef = useRef(0);
   const zoneCheckRef = useRef(0);
@@ -342,6 +343,12 @@ export function PlayerController() {
     const onPointerDown = (e: PointerEvent) => {
       audioManager.unlock();
       if (useGameStore.getState().phase !== 'playing' || useLoadingStore.getState().visible) return;
+      if (e.button === 2) {
+        e.preventDefault();
+        if (document.pointerLockElement !== dom) void dom.requestPointerLock();
+        return;
+      }
+      if (e.button !== 0) return;
       draggingRef.current = true;
       lastMouseRef.current = { x: e.clientX, y: e.clientY };
     };
@@ -350,17 +357,19 @@ export function PlayerController() {
     };
     const onPointerMove = (e: PointerEvent) => {
       if (useGameStore.getState().phase !== 'playing' || useLoadingStore.getState().visible) return;
+      const sensitivity = useGameStore.getState().mouseSensitivity;
       if (document.pointerLockElement === dom) {
-        playerRuntime.camYaw -= e.movementX * 0.004;
-        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + e.movementY * 0.0032, -0.2, 0.98);
+        playerRuntime.camYaw -= e.movementX * 0.004 * sensitivity;
+        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + e.movementY * 0.0032 * sensitivity, -0.2, 0.98);
       } else if (draggingRef.current) {
         const dx = e.clientX - lastMouseRef.current.x;
         const dy = e.clientY - lastMouseRef.current.y;
         lastMouseRef.current = { x: e.clientX, y: e.clientY };
-        playerRuntime.camYaw -= dx * 0.0052;
-        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + dy * 0.004, -0.2, 0.98);
+        playerRuntime.camYaw -= dx * 0.0052 * sensitivity;
+        playerRuntime.camPitch = THREE.MathUtils.clamp(playerRuntime.camPitch + dy * 0.004 * sensitivity, -0.2, 0.98);
       }
     };
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
     const onWheel = (e: WheelEvent) => {
       setCameraDistance(useGameStore.getState().cameraDistance + Math.sign(e.deltaY) * 0.45);
     };
@@ -372,6 +381,7 @@ export function PlayerController() {
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointermove', onPointerMove);
     dom.addEventListener('wheel', onWheel, { passive: true });
+    dom.addEventListener('contextmenu', onContextMenu);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
@@ -380,6 +390,7 @@ export function PlayerController() {
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('wheel', onWheel);
+      dom.removeEventListener('contextmenu', onContextMenu);
     };
   }, [gl.domElement, setCameraDistance]);
 
@@ -728,6 +739,13 @@ export function PlayerController() {
       camera.position.lerp(desiredCamRef.current, 1 - Math.exp(-dt * 12));
       lookTargetRef.current.set(pivotX, pivotY, pivotZ);
       camera.lookAt(lookTargetRef.current);
+      camera.getWorldDirection(aimDirRef.current);
+      playerRuntime.aimDirX = aimDirRef.current.x;
+      playerRuntime.aimDirY = aimDirRef.current.y;
+      playerRuntime.aimDirZ = aimDirRef.current.z;
+      playerRuntime.aimPointX = camera.position.x + aimDirRef.current.x * 30;
+      playerRuntime.aimPointY = camera.position.y + aimDirRef.current.y * 30;
+      playerRuntime.aimPointZ = camera.position.z + aimDirRef.current.z * 30;
     }
 
     // Periodic low-frequency state sync (~10 Hz)

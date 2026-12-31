@@ -114,8 +114,8 @@ export function AnimalEntity({ animal }: AnimalEntityProps) {
       headRotX = 0.48;
       tailRotY = 0;
     } else if (st === 'grazing' || st === 'drinking') {
-      // Head & neck dip smoothly forward/downward (+X rotates +Z nose toward ground!)
-      headRotX = 0.62 + Math.sin(t * 4.2) * 0.07;
+      // Gentle head & neck graze nod (+X rotates +Z nose smoothly downward without pinching withers!)
+      headRotX = 0.36 + Math.sin(t * 4.2) * 0.06;
       headRotY = Math.sin(t * 1.3) * 0.1;
       tailRotY = Math.sin(t * 2.9) * 0.22;
     } else if (st === 'stalking' && cfg.hasStalkCrouch) {
@@ -128,7 +128,7 @@ export function AnimalEntity({ animal }: AnimalEntityProps) {
         // Grizzly bear rears up menacingly on hind legs roaring & swiping!
         grpPosY = rig.height * 0.34;
         grpRotX = -0.64;
-        headRotX = 0.38;
+        headRotX = 0.24;
       } else {
         const lunge =
           animal.attackWindup > 0
@@ -174,27 +174,31 @@ export function AnimalEntity({ animal }: AnimalEntityProps) {
       bones.tail.rotation.x = THREE.MathUtils.lerp(bones.tail.rotation.x, tailRotX, lerpK);
     }
 
-    // Quadruped diagonal gait leg swing (FL+BR opposing FR+BL; rabbit hops front/back paired!)
-    const swing = moving ? (running ? 0.42 : 0.26) : 0;
+    // Quadruped diagonal gait leg swing matched to detached lower-leg pivots (zero torso tearing!)
+    const swing = moving
+      ? running
+        ? cfg.isHopper ? 0.16 : 0.28
+        : cfg.isHopper ? 0.10 : 0.20
+      : 0;
     const ph = animal.gaitPhase;
 
     let fl = 0, fr = 0, bl = 0, br = 0;
     if (st === 'dead') {
-      fl = 0.22; fr = 0.16; bl = -0.22; br = -0.18;
+      fl = 0.14; fr = 0.10; bl = -0.14; br = -0.10;
     } else if (st === 'sleeping') {
-      fl = -0.58; fr = -0.58; bl = 0.52; br = 0.52;
+      fl = -0.32; fr = -0.32; bl = 0.28; br = 0.28;
     } else if (st === 'attacking' && cfg.hasRearUp) {
-      fl = -0.78 + Math.sin(t * 11) * 0.22;
-      fr = -0.78 - Math.sin(t * 11) * 0.22;
-      bl = 0.48;
-      br = 0.48;
+      fl = -0.46 + Math.sin(t * 11) * 0.14;
+      fr = -0.46 - Math.sin(t * 11) * 0.14;
+      bl = 0.28;
+      br = 0.28;
     } else if (moving) {
       if (cfg.isHopper) {
         const hop = Math.sin(ph);
         fl = -hop * swing;
         fr = -hop * swing;
-        bl = hop * swing * 1.15;
-        br = hop * swing * 1.15;
+        bl = hop * swing * 1.1;
+        br = hop * swing * 1.1;
       } else {
         fl = Math.sin(ph) * swing;
         br = Math.sin(ph) * swing;

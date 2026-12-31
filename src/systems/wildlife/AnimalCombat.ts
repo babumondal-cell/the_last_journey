@@ -50,19 +50,27 @@ export function performPlayerBowShot(hasAntlerBow: boolean): boolean {
   playerRuntime.animState = 'bow_shot';
   playerRuntime.interactTimer = 0.3;
 
-  // Aim toward camera yaw & pitch forward direction
+  // Fire from the player's hand toward the world point under the camera reticle.
+  // Gravity is compensated so the arrow crosses the reticle rather than following
+  // an unrelated fixed launch arc.
   playerRuntime.yaw = playerRuntime.camYaw;
-  const horiz = Math.cos(playerRuntime.camPitch * 0.6);
-  const spd = 28;
-  const vx = Math.sin(playerRuntime.camYaw) * horiz * spd;
-  const vz = Math.cos(playerRuntime.camYaw) * horiz * spd;
-  const vy = -Math.sin(playerRuntime.camPitch * 0.45) * spd * 0.4 + 2.1;
+  const originX = playerRuntime.x + Math.sin(playerRuntime.camYaw) * 0.6;
+  const originY = playerRuntime.y + (playerRuntime.isCrouching ? 1.05 : 1.45);
+  const originZ = playerRuntime.z + Math.cos(playerRuntime.camYaw) * 0.6;
+  const dx = playerRuntime.aimPointX - originX;
+  const dy = playerRuntime.aimPointY - originY;
+  const dz = playerRuntime.aimPointZ - originZ;
+  const horizontal = Math.hypot(dx, dz);
+  const flightTime = Math.max(0.2, Math.min(1.2, horizontal / 31));
+  const vx = dx / flightTime;
+  const vz = dz / flightTime;
+  const vy = (dy + 4.9 * flightTime * flightTime) / flightTime;
 
   wildlifeRegistry.arrows.push({
     id: wildlifeRegistry.nextArrowId++,
-    x: playerRuntime.x + Math.sin(playerRuntime.camYaw) * 0.6,
-    y: playerRuntime.y + (playerRuntime.isCrouching ? 1.05 : 1.45),
-    z: playerRuntime.z + Math.cos(playerRuntime.camYaw) * 0.6,
+    x: originX,
+    y: originY,
+    z: originZ,
     vx,
     vy,
     vz,

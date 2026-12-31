@@ -4,6 +4,7 @@ import { resolvePlayerCollisions } from '../../utils/collisionWorld';
 import { playerRuntime } from '../../utils/playerState';
 import { respawnAnimal } from './AnimalHealth';
 import { alertWolfPack, getAnimalById, hasLineOfSight, wildlifeRegistry } from './AnimalRegistry';
+import { getAnimalNavigation } from './AnimalNavigation';
 import type { AnimalRuntime } from './AnimalTypes';
 
 function turnToward(curYaw: number, targetYaw: number, rate: number, dt: number): number {
@@ -312,8 +313,9 @@ export function stepAnimalAI(
 
   animal.speed += (wantSpeed - animal.speed) * (1 - Math.exp(-dt * 8));
   if (animal.speed > 0.12) {
-    const tYaw = Math.atan2(dx, dz);
-    animal.yaw = turnToward(animal.yaw, tYaw, animal.state === 'chasing' || animal.state === 'fleeing' ? 7.5 : 4.2, dt);
+    const navigation = getAnimalNavigation(animal, dt);
+    animal.speed = Math.min(animal.speed, wantSpeed * navigation.speedScale + 0.08);
+    animal.yaw = turnToward(animal.yaw, navigation.yaw, animal.state === 'chasing' || animal.state === 'fleeing' ? 5.8 : 3.8, dt);
 
     let nx = animal.x + Math.sin(animal.yaw) * animal.speed * dt;
     let nz = animal.z + Math.cos(animal.yaw) * animal.speed * dt;
@@ -326,8 +328,10 @@ export function stepAnimalAI(
     }
     const nextY = getTerrainHeight(nx, nz);
     if (nextY < WATER_LEVEL - 0.15 || getTerrainSlope(nx, nz) > 0.85) {
-      animal.yaw += Math.PI * 0.6;
-      pickRoamGoal(animal, def.territoryRadius);
+      animal.yaw += (animal.id.charCodeAt(0) % 2 ? 1 : -1) * 0.72;
+      if (!animal.targetPlayer && !animal.targetAnimalId && (animal.state === 'roaming' || animal.state === 'patrolling')) {
+        pickRoamGoal(animal, def.territoryRadius);
+      }
       animal.speed *= 0.35;
     } else {
       const col = resolvePlayerCollisions(nx, nz, animal.y, def.colliderRadius, def.height, null);

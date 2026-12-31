@@ -5,8 +5,9 @@ export interface AnimalGLBConfig {
   url: string;
   targetHeight: number; // Real world height in meters (Elias = 1.82m)
   flip180?: boolean; // Set true if model faces -Z instead of +Z
-  legTopFrac: number; // Normalized Y (0..1) where upper legs meet belly
+  legTopFrac: number; // Strict TRUE belly ceiling (below midline chest/belly triangles so torso never splits!)
   legSplitZFrac: number; // Normalized Z (0..1) splitting front vs back legs
+  tailGuardZFrac: number; // Normalized Z (0..1) excluding hanging tails from hind-leg weights (-1 if tail stays high)
   headStartZFrac: number; // Normalized Z (0..1) where neck/head begins
   headMinYFrac: number; // Normalized Y (0..1) floor for neck/head vertices
   tailEndZFrac: number; // Normalized Z (0..1) where tail extends backward
@@ -21,58 +22,63 @@ export const ANIMAL_GLB_CONFIGS: Record<AnimalSpeciesId, AnimalGLBConfig> = {
   lion: {
     url: '/assets/animals/lion.glb',
     targetHeight: 1.24,
-    legTopFrac: 0.43,
+    legTopFrac: 0.315, // True chest/belly = 0.327 (previously 0.43 -> tore 222 midline tris!)
     legSplitZFrac: 0.48,
+    tailGuardZFrac: 0.10, // Excludes hanging tufted tail (0.13@0.05) from hind-leg weights!
     headStartZFrac: 0.62,
-    headMinYFrac: 0.42,
-    tailEndZFrac: 0.14,
-    tailMinYFrac: 0.25,
+    headMinYFrac: 0.44,
+    tailEndZFrac: 0.13,
+    tailMinYFrac: 0.22,
     hasStalkCrouch: true,
     roughnessFloor: 0.86,
   },
   tiger: {
     url: '/assets/animals/tiger.glb',
     targetHeight: 1.18,
-    legTopFrac: 0.44,
+    legTopFrac: 0.274, // True chest/belly = 0.285 (previously 0.44 -> tore 231 midline tris!)
     legSplitZFrac: 0.46,
+    tailGuardZFrac: 0.08, // Excludes hanging striped tail (0.12@0.04)
     headStartZFrac: 0.66,
     headMinYFrac: 0.42,
-    tailEndZFrac: 0.13,
-    tailMinYFrac: 0.30,
+    tailEndZFrac: 0.12,
+    tailMinYFrac: 0.26,
     hasStalkCrouch: true,
     roughnessFloor: 0.84,
   },
   wolf: {
     url: '/assets/animals/wolf.glb',
     targetHeight: 0.92,
-    legTopFrac: 0.46,
-    legSplitZFrac: 0.54,
+    legTopFrac: 0.315, // True chest/belly = 0.327 (previously 0.46 -> tore 215 midline tris!)
+    legSplitZFrac: 0.52,
+    tailGuardZFrac: 0.18, // Excludes bushy hanging tail (0.22@0.13)
     headStartZFrac: 0.72,
     headMinYFrac: 0.46,
-    tailEndZFrac: 0.22,
-    tailMinYFrac: 0.30,
+    tailEndZFrac: 0.21,
+    tailMinYFrac: 0.28,
     roughnessFloor: 0.88,
   },
   bear: {
     url: '/assets/animals/bear.glb',
     targetHeight: 1.38,
-    legTopFrac: 0.36,
+    legTopFrac: 0.235, // True belly = 0.244 (previously 0.36 -> tore ribcage!)
     legSplitZFrac: 0.45,
+    tailGuardZFrac: -1,
     headStartZFrac: 0.68,
     headMinYFrac: 0.38,
-    tailEndZFrac: 0.10,
-    tailMinYFrac: 0.35,
+    tailEndZFrac: 0.08,
+    tailMinYFrac: 0.36,
     hasRearUp: true,
     roughnessFloor: 0.94,
   },
   fox: {
     url: '/assets/animals/fox.glb',
     targetHeight: 0.64,
-    legTopFrac: 0.44,
+    legTopFrac: 0.322, // True belly = 0.338 (previously 0.44 -> tore 223 tris!)
     legSplitZFrac: 0.50,
+    tailGuardZFrac: 0.14, // Excludes bushy hanging fox tail (0.16@0.07)
     headStartZFrac: 0.66,
     headMinYFrac: 0.44,
-    tailEndZFrac: 0.22,
+    tailEndZFrac: 0.20,
     tailMinYFrac: 0.18,
     hasStalkCrouch: true,
     roughnessFloor: 0.86,
@@ -80,8 +86,9 @@ export const ANIMAL_GLB_CONFIGS: Record<AnimalSpeciesId, AnimalGLBConfig> = {
   goat: {
     url: '/assets/animals/goat.glb',
     targetHeight: 1.02, // Horn-tip height (~0.76m shoulder)
-    legTopFrac: 0.38,
-    legSplitZFrac: 0.40,
+    legTopFrac: 0.296, // True belly = 0.307
+    legSplitZFrac: 0.42,
+    tailGuardZFrac: -1,
     headStartZFrac: 0.58,
     headMinYFrac: 0.40,
     tailEndZFrac: 0.10,
@@ -91,9 +98,10 @@ export const ANIMAL_GLB_CONFIGS: Record<AnimalSpeciesId, AnimalGLBConfig> = {
   cow: {
     url: '/assets/animals/cow.glb',
     targetHeight: 1.54,
-    legTopFrac: 0.38,
-    legSplitZFrac: 0.40,
-    headStartZFrac: 0.66,
+    legTopFrac: 0.305, // True belly = 0.315 (previously 0.38 -> tore 159 tris!)
+    legSplitZFrac: 0.42,
+    tailGuardZFrac: 0.08, // Excludes hanging cow tail (0.15@0.05)
+    headStartZFrac: 0.64,
     headMinYFrac: 0.44,
     tailEndZFrac: 0.09,
     tailMinYFrac: 0.18,
@@ -102,19 +110,21 @@ export const ANIMAL_GLB_CONFIGS: Record<AnimalSpeciesId, AnimalGLBConfig> = {
   deer: {
     url: '/assets/animals/deer.glb',
     targetHeight: 1.88, // Tall antler rack (~1.16m shoulder, taller than Elias!)
-    legTopFrac: 0.40,
-    legSplitZFrac: 0.38,
+    legTopFrac: 0.292, // True belly = 0.302
+    legSplitZFrac: 0.40,
+    tailGuardZFrac: -1,
     headStartZFrac: 0.58,
     headMinYFrac: 0.46,
-    tailEndZFrac: 0.11,
+    tailEndZFrac: 0.10,
     tailMinYFrac: 0.38,
     roughnessFloor: 0.84,
   },
   rabbit: {
     url: '/assets/animals/rabbit.glb',
     targetHeight: 0.48, // Tall ear-tips — genuinely small meadow hare!
-    legTopFrac: 0.26,
+    legTopFrac: 0.115, // True crouched chest = 0.128 (previously 0.26 -> tore whole body in half!)
     legSplitZFrac: 0.48,
+    tailGuardZFrac: -1,
     headStartZFrac: 0.56,
     headMinYFrac: 0.34,
     tailEndZFrac: 0.12,
@@ -125,8 +135,9 @@ export const ANIMAL_GLB_CONFIGS: Record<AnimalSpeciesId, AnimalGLBConfig> = {
   sheep: {
     url: '/assets/animals/sheep.glb',
     targetHeight: 0.90,
-    legTopFrac: 0.34,
+    legTopFrac: 0.270, // True belly = 0.279
     legSplitZFrac: 0.42,
+    tailGuardZFrac: -1,
     headStartZFrac: 0.64,
     headMinYFrac: 0.42,
     tailEndZFrac: 0.10,
@@ -157,6 +168,10 @@ export interface PreparedAnimalRig {
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
+  // Some anatomical masks intentionally run in the reverse direction (for
+  // example, leg weights fade out toward the torso). Preserve that direction
+  // instead of collapsing the denominator and making the mask a hard seam.
+  if (edge0 > edge1) return 1 - smoothstep(edge1, edge0, x);
   const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-5, edge1 - edge0)));
   return t * t * (3 - 2 * t);
 }
@@ -205,6 +220,10 @@ export function getOrBuildAnimalRig(
   geo.scale(scale, scale, scale);
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
+  if (geo.boundingSphere) {
+    // Pad bounding sphere generously so animated strides, bear rear-up & death topples never clip!
+    geo.boundingSphere.radius *= 1.65;
+  }
 
   const box = geo.boundingBox!;
   const size = new THREE.Vector3();
@@ -224,17 +243,18 @@ export function getOrBuildAnimalRig(
   let flC = 0, frC = 0, blC = 0, brC = 0;
 
   const legPivotY = H * cfg.legTopFrac;
-  const splitZ = minZ + L * cfg.legSplitZFrac;
 
   for (let i = 0; i < count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    if (y < H * 0.24) {
-      if (z >= splitZ) {
+    const nz = (z - minZ) / L;
+    // Measure real leg sockets strictly from lower 18% excluding hanging tails
+    if (y < H * 0.18) {
+      if (nz >= cfg.legSplitZFrac) {
         if (x >= 0) { flSum.x += x; flSum.z += z; flC++; }
         else { frSum.x += x; frSum.z += z; frC++; }
-      } else {
+      } else if (cfg.tailGuardZFrac < 0 || nz > cfg.tailGuardZFrac + 0.02) {
         if (x >= 0) { blSum.x += x; blSum.z += z; blC++; }
         else { brSum.x += x; brSum.z += z; brC++; }
       }
@@ -243,7 +263,7 @@ export function getOrBuildAnimalRig(
 
   const pivots: BonePivots = {
     root: new THREE.Vector3(0, H * 0.45, 0),
-    head: new THREE.Vector3(0, H * (cfg.headMinYFrac + 0.14), minZ + L * cfg.headStartZFrac),
+    head: new THREE.Vector3(0, H * (cfg.headMinYFrac + 0.08), minZ + L * (cfg.headStartZFrac + 0.04)),
     tail: new THREE.Vector3(0, H * Math.min(0.68, cfg.tailMinYFrac + 0.22), minZ + L * cfg.tailEndZFrac),
     fl: new THREE.Vector3(flC ? flSum.x / flC : W * 0.22, legPivotY, flC ? flSum.z / flC : L * 0.22),
     fr: new THREE.Vector3(frC ? frSum.x / frC : -W * 0.22, legPivotY, frC ? frSum.z / frC : L * 0.22),
@@ -270,29 +290,30 @@ export function getOrBuildAnimalRig(
     let wBL = 0;
     let wBR = 0;
 
-    // 1. Legs: smooth ramp from belly/hip (0) down to hooves/paws (1)
-    const legRamp = smoothstep(cfg.legTopFrac + 0.06, cfg.legTopFrac - 0.14, ny);
+    // 1. Legs: STRICTLY below true belly ceiling + tail exclusion + smooth horizontal blend (ZERO midline tearing!)
+    let legRamp = smoothstep(cfg.legTopFrac - 0.004, cfg.legTopFrac - 0.14, ny);
+    if (cfg.tailGuardZFrac > 0) {
+      legRamp *= smoothstep(cfg.tailGuardZFrac, cfg.tailGuardZFrac + 0.08, nz);
+    }
     if (legRamp > 0.001) {
       const frontBlend = smoothstep(cfg.legSplitZFrac - 0.06, cfg.legSplitZFrac + 0.06, nz);
       const backBlend = 1 - frontBlend;
-      if (x >= 0) {
-        wFL = legRamp * frontBlend;
-        wBL = legRamp * backBlend;
-      } else {
-        wFR = legRamp * frontBlend;
-        wBR = legRamp * backBlend;
-      }
+      const sideBlend = smoothstep(-0.07 * W, 0.07 * W, x); // Smooth left/right fade (no binary x>=0 seam cliff!)
+      wFL = legRamp * frontBlend * sideBlend;
+      wFR = legRamp * frontBlend * (1 - sideBlend);
+      wBL = legRamp * backBlend * sideBlend;
+      wBR = legRamp * backBlend * (1 - sideBlend);
     }
 
-    // 2. Neck & Head: smooth forward/upward bend (excluded from strong leg vertices)
-    const headZ = smoothstep(cfg.headStartZFrac - 0.08, cfg.headStartZFrac + 0.14, nz);
-    const headY = smoothstep(cfg.headMinYFrac - 0.08, cfg.headMinYFrac + 0.10, ny);
-    wHead = headZ * headY * (1 - legRamp * 0.85);
+    // 2. Neck & Head: wide smooth forward/upward blend (eliminates neck-shoulder pinch during grazing!)
+    const headZ = smoothstep(cfg.headStartZFrac - 0.14, cfg.headStartZFrac + 0.18, nz);
+    const headY = smoothstep(cfg.headMinYFrac - 0.12, cfg.headMinYFrac + 0.14, ny);
+    wHead = headZ * headY * (1 - legRamp * 0.92);
 
-    // 3. Tail: rear extension excluding strong hind legs
+    // 3. Tail: rear extension excluding strong hind legs (and picking up excluded hanging tails cleanly!)
     const tailZ = smoothstep(cfg.tailEndZFrac + 0.08, cfg.tailEndZFrac - 0.06, nz);
     const tailY = smoothstep(cfg.tailMinYFrac - 0.06, cfg.tailMinYFrac + 0.08, ny);
-    wTail = tailZ * tailY * (1 - legRamp * 0.78);
+    wTail = tailZ * tailY * (1 - legRamp * 0.85);
 
     const sumParts = wHead + wTail + wFL + wFR + wBL + wBR;
     let wRoot = Math.max(0, 1 - sumParts);

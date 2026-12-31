@@ -38,6 +38,8 @@ export function SettingsModal() {
   const setExpressionOverride = useGameStore((s) => s.setExpressionOverride);
   const cameraDistance = useGameStore((s) => s.cameraDistance);
   const setCameraDistance = useGameStore((s) => s.setCameraDistance);
+  const mouseSensitivity = useGameStore((s) => s.mouseSensitivity);
+  const setMouseSensitivity = useGameStore((s) => s.setMouseSensitivity);
   const musicVolume = useGameStore((s) => s.musicVolume);
   const ambienceVolume = useGameStore((s) => s.ambienceVolume);
   const sfxVolume = useGameStore((s) => s.sfxVolume);
@@ -278,6 +280,21 @@ export function SettingsModal() {
                 step={0.2}
                 value={cameraDistance}
                 onChange={(e) => setCameraDistance(parseFloat(e.target.value))}
+                className="medieval-slider"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between mb-1.5 text-[#cbbda4]">
+                <span>Mouse Aim Sensitivity</span>
+                <span>{mouseSensitivity.toFixed(1)}×</span>
+              </div>
+              <input
+                type="range"
+                min={0.4}
+                max={2.2}
+                step={0.1}
+                value={mouseSensitivity}
+                onChange={(e) => setMouseSensitivity(parseFloat(e.target.value))}
                 className="medieval-slider"
               />
             </div>

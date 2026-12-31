@@ -79,6 +79,25 @@ export function getColliderCount(): number {
   return colliders.size;
 }
 
+/** Broad-phase local obstacle list for AI probes; avoids testing distant foliage per ray sample. */
+export function getNearbyColliders(
+  x: number,
+  z: number,
+  radius: number,
+  interior: null | 'tavern_interior' | 'house_interior' = null
+): StaticCollider[] {
+  const result: StaticCollider[] = [];
+  const radiusSq = radius * radius;
+  for (const c of colliders.values()) {
+    if (!c.enabled || (c.interior ?? null) !== (interior ?? null)) continue;
+    const dx = x - c.x;
+    const dz = z - c.z;
+    const bound = c.kind === 'circle' ? c.radius : Math.hypot(c.halfW, c.halfD);
+    if (dx * dx + dz * dz <= radiusSq + 2 * radius * bound + bound * bound) result.push(c);
+  }
+  return result;
+}
+
 // Iterative upright capsule vs circle / oriented-box collision resolver.
 // Guarantees Elias physically CANNOT walk through rocks, tree trunks, buildings, fences, carts, or closed doors.
 export function resolvePlayerCollisions(
@@ -173,7 +192,7 @@ export function isPointInsideSolid(
   for (const c of colliders.values()) {
     if (!c.enabled) continue;
     if ((c.interior ?? null) !== (interior ?? null)) continue;
-    if (c.tag === 'tree' || c.tag === 'fence') continue; // Don't yank camera wildly on thin twigs/fences
+    if (c.tag === 'fence') continue; // Thin fence rails should not pull the camera through the shoulder
     if (y < c.minY || y > c.maxY) continue;
 
     if (c.kind === 'circle') {

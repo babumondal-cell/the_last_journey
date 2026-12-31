@@ -7,6 +7,7 @@ import { WildlifeHUD } from './components/wildlife/WildlifeHUD';
 import { HUD } from './components/ui/HUD';
 import { InventoryModal } from './components/ui/InventoryModal';
 import { LoadingScreen } from './components/ui/LoadingScreen';
+import { AimCrosshair } from './components/ui/AimCrosshair';
 import { MobileControls } from './components/ui/MobileControls';
 import { GalleryModal, MapModal, SettingsModal } from './components/ui/SettingsGalleryMapModals';
 import { TitleScreen } from './components/ui/TitleScreen';
@@ -67,6 +68,7 @@ export function App() {
       {phase === 'playing' && <HUD />}
       {phase === 'playing' && <FishingHUD />}
       {phase === 'playing' && <WildlifeHUD />}
+      {phase === 'playing' && <AimCrosshair />}
       {phase === 'playing' && <MobileControls />}
       <HarvestInteraction />
 

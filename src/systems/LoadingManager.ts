@@ -141,6 +141,16 @@ export const OUTDOOR_CHARACTER_KEYS: PropModelKey[] = [
   'mixamoLocomotion',
   'elderRowan',
   'garrick',
+  'animalLion',
+  'animalTiger',
+  'animalWolf',
+  'animalBear',
+  'animalFox',
+  'animalGoat',
+  'animalCow',
+  'animalDeer',
+  'animalRabbit',
+  'animalSheep',
 ];
 
 export const TAVERN_MODEL_KEYS: PropModelKey[] = [

@@ -67,6 +67,18 @@ export const MODEL_PATHS = {
   marketStand1: '/assets/buildings/market-stand-1.glb',
   marketStand2: '/assets/buildings/market-stand-2.glb',
   stable: '/assets/buildings/stable.glb',
+
+  // Realistic CC0 1.0 PBR Wildlife Models (mintdotgg/free-3d-models — textured, auto-rigged via 7-bone SkinnedMesh)
+  animalLion: '/assets/animals/lion.glb',
+  animalTiger: '/assets/animals/tiger.glb',
+  animalWolf: '/assets/animals/wolf.glb',
+  animalBear: '/assets/animals/bear.glb',
+  animalFox: '/assets/animals/fox.glb',
+  animalGoat: '/assets/animals/goat.glb',
+  animalCow: '/assets/animals/cow.glb',
+  animalDeer: '/assets/animals/deer.glb',
+  animalRabbit: '/assets/animals/rabbit.glb',
+  animalSheep: '/assets/animals/sheep.glb',
 } as const;
 
 export type PropModelKey = keyof typeof MODEL_PATHS;

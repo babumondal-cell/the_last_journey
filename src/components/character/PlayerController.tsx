@@ -179,6 +179,38 @@ export function PlayerController() {
         }
         return null;
       },
+      getAnimals: () =>
+        wildlifeRegistry.animals.map((a) => ({
+          id: a.id,
+          speciesId: a.speciesId,
+          name: a.name,
+          x: Number(a.x.toFixed(2)),
+          y: Number(a.y.toFixed(2)),
+          z: Number(a.z.toFixed(2)),
+          yaw: Number(a.yaw.toFixed(2)),
+          state: a.state,
+          health: a.health,
+          maxHealth: a.maxHealth,
+        })),
+      poseAnimal: (id: string, x: number, z: number, yaw = 0, st: typeof wildlifeRegistry.animals[number]['state'] = 'idle', speed = 0) => {
+        const a = wildlifeRegistry.animals.find((it) => it.id === id);
+        if (!a) return false;
+        a.x = x;
+        a.z = z;
+        a.homeX = x;
+        a.homeZ = z;
+        a.goalX = x;
+        a.goalZ = z;
+        a.y = getTerrainHeight(x, z);
+        a.yaw = yaw;
+        a.state = st;
+        a.speed = speed;
+        a.stateTimer = 30;
+        a.decisionTimer = 30;
+        a.targetPlayer = false;
+        a.targetAnimalId = null;
+        return true;
+      },
     };
   }, []);
 

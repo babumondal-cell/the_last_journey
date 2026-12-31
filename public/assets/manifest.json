@@ -878,6 +878,18 @@
         "source": "Original procedural high-detail needle card",
         "license": "Project-owned"
       }
+    ],
+    "animals": [
+      { "id": "lion", "file": "/assets/animals/lion.glb", "source": "https://mint.gg/free-3d-models/african-lion", "license": "CC0-1.0", "notes": "Static PBR GLB (textures resized), auto-rigged with 7-bone Three.js SkinnedMesh" },
+      { "id": "tiger", "file": "/assets/animals/tiger.glb", "source": "https://mint.gg/free-3d-models/tiger", "license": "CC0-1.0", "notes": "Static PBR GLB (textures resized), auto-rigged with 7-bone Three.js SkinnedMesh" },
+      { "id": "wolf", "file": "/assets/animals/wolf.glb", "source": "https://mint.gg/free-3d-models/wolf", "license": "CC0-1.0", "notes": "Static PBR GLB (textures resized), auto-rigged with 7-bone Three.js SkinnedMesh" },
+      { "id": "bear", "file": "/assets/animals/bear.glb", "source": "https://mint.gg/free-3d-models/grizzly-bear", "license": "CC0-1.0", "notes": "Static PBR GLB (textures resized), auto-rigged with 7-bone Three.js SkinnedMesh" },
+      { "id": "fox", "file": "/assets/animals/fox.glb", "source": "https://mint.gg/free-3d-models/red-fox", "license": "CC0-1.0", "notes": "Static PBR GLB (textures resized), auto-rigged with 7-bone Three.js SkinnedMesh" },
+      { "id": "goat", "file": "/assets/animals/goat.glb", "source": "https://mint.gg/free-3d-models/billy-goat", "license": "CC0-1.0", "notes": "Static PBR GLB (textures resized), auto-rigged with 7-bone Three.js SkinnedMesh" },
+      { "id": "cow", "file": "/assets/animals/cow.glb", "source": "https://mint.gg/free-3d-models/simmental-cow", "license": "CC0-1.0", "notes": "Static PBR GLB (textures resized), auto-rigged with 7-bone Three.js SkinnedMesh" },
+      { "id": "deer", "file": "/assets/animals/deer.glb", "source": "https://mint.gg/free-3d-models/sika-deer", "license": "CC0-1.0", "notes": "Static PBR GLB (textures resized), auto-rigged with 7-bone Three.js SkinnedMesh" },
+      { "id": "rabbit", "file": "/assets/animals/rabbit.glb", "source": "https://mint.gg/free-3d-models/black-tailed-jackrabbit", "license": "CC0-1.0", "notes": "Static PBR GLB (textures resized), auto-rigged with 7-bone Three.js SkinnedMesh" },
+      { "id": "sheep", "file": "/assets/animals/sheep.glb", "source": "https://mint.gg/free-3d-models/black-faced-sheep", "license": "CC0-1.0", "notes": "Static PBR GLB (textures resized), auto-rigged with 7-bone Three.js SkinnedMesh" }
     ]
   }
 }
